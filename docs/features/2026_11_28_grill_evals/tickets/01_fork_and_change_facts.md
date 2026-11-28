@@ -1,8 +1,9 @@
 # 01. Fact kinds `forked_skill` and `changes_within`
 
-**Status:** todo
+**Status:** done
 **Blocked by:** none
-**Touches:** evals/checks.py (`FACT_KINDS`), tests/test_evals_checks.py
+**Touches:** evals/checks.py (`FACT_KINDS`), tests/test_evals_checks.py,
+tests/test_evals_suites.py (excluded fact kinds of the handoff-resume suite)
 
 ## Behavior
 

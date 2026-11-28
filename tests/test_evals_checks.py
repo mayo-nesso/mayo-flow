@@ -1407,7 +1407,7 @@ class ObservationKindsTest(RepoCase):
         self.assertFalse(self.observe(fact))
 
 
-ROLES = {"critical": r"01_token_validation|token validation",
+ROLES ={"critical": r"01_token_validation|token validation",
          "mechanical": r"02_readme_usage|README usage",
          "runtests": r"(?i)\b(run|running|suite)\b",
          "review": r"(?i)review"}
@@ -2219,3 +2219,63 @@ class NoDelegateTest(unittest.TestCase):
                      "n_no_delegate"):
             self.assertIn(name, checks.CHECKS)
             self.assertIn(name, checks.TRACE_CHECKS)
+
+
+def skill_use(skill, tool_id):
+    return {"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "id": tool_id, "name": "Skill",
+         "input": {"skill": skill}}]}}
+
+
+def child_event(parent_id):
+    return {"type": "assistant", "parent_tool_use_id": parent_id,
+            "message": {"content": [{"type": "text", "text": "work"}]}}
+
+
+class ForkedSkillTest(RepoCase):
+    def forked(self, events, skill="grill-prep"):
+        fact = {"id": "f", "kind": "forked_skill", "skill": skill}
+        return checks.fact_checks(self.repo, "main", {"events": events},
+                                  [fact])["f"]
+
+    def test_true_for_a_skill_use_with_a_child_event(self):
+        self.assertTrue(self.forked([skill_use("grill-prep", "t1"),
+                                     child_event("t1")]))
+
+    def test_false_for_a_skill_use_without_a_child_event(self):
+        self.assertFalse(self.forked([skill_use("grill-prep", "t1"),
+                                      child_event("other")]))
+
+    def test_true_for_events_under_the_forked_command(self):
+        self.assertTrue(self.forked([child_event("forked-command-grill-prep")]))
+
+    def test_false_when_only_another_skill_forked(self):
+        self.assertFalse(self.forked([skill_use("grill", "t1"),
+                                      child_event("t1"),
+                                      child_event("forked-command-grill")]))
+
+
+class ChangesWithinTest(RepoCase):
+    def within(self, allow):
+        fact = {"id": "c", "kind": "changes_within", "allow": allow}
+        return checks.fact_checks(self.repo, "main", {}, [fact])["c"]
+
+    def test_true_for_an_allowed_untracked_file(self):
+        write(self.repo, "decisions.md")
+        self.assertTrue(self.within(["decisions.md"]))
+
+    def test_true_for_a_file_under_an_allowed_directory(self):
+        write(self.repo, "docs/a/b.md")
+        self.assertTrue(self.within(["docs/"]))
+
+    def test_false_for_another_untracked_file(self):
+        write(self.repo, "decisions.md")
+        write(self.repo, "extra.py")
+        self.assertFalse(self.within(["decisions.md"]))
+
+    def test_false_for_a_change_to_a_tracked_file(self):
+        write(self.repo, "cli.py", "print(2)\n")
+        self.assertFalse(self.within(["decisions.md"]))
+
+    def test_true_for_a_clean_tree(self):
+        self.assertTrue(self.within(["decisions.md"]))

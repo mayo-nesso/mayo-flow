@@ -486,7 +486,8 @@ class HandoffResumeSuiteTest(unittest.TestCase):
         self.assertEqual(kinds, set(self.checks.FACT_KINDS)
                          - {"hidden_tests", "unittest_green", "check",
                             "questions", "tool_uses", "trace_mentions",
-                        "phase1_tool_uses", "fork_ran", "reply_matches"})
+                        "phase1_tool_uses", "fork_ran", "reply_matches",
+                        "forked_skill", "changes_within"})
 
     def test_prepare_plants_the_facts(self):
         text = self.case["prepare"]

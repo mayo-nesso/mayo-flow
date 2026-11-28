@@ -1225,6 +1225,30 @@ def _unittest_green(repo, base, trace, fact):
     return r is not None and r.returncode == 0
 
 
+def _forked_skill(repo, base, trace, fact):
+    """The trace holds a fork of the skill that did work: child events of its
+    `Skill` tool use, or events under `forked-command-<skill>`."""
+    events = trace.get("events", [])
+    parents = {e.get("parent_tool_use_id") for e in events}
+    ids = {f"forked-command-{fact['skill']}"}
+    for e in events:
+        content = (e.get("message") or {}).get("content")
+        for block in content if isinstance(content, list) else []:
+            if (block.get("type") == "tool_use" and block.get("name") == "Skill"
+                    and (block.get("input") or {}).get("skill") == fact["skill"]):
+                ids.add(block.get("id"))
+    return bool(parents & ids)
+
+
+def _changes_within(repo, base, trace, fact):
+    """Every changed or untracked path equals an entry of fact["allow"] or
+    starts with an entry that ends in `/`."""
+    out = _git(repo, "status", "--porcelain", "--untracked-files=all")
+    return all(any(path == a or (a.endswith("/") and path.startswith(a))
+                   for a in fact["allow"])
+               for path in (line[3:] for line in out.splitlines()))
+
+
 FACT_KINDS = {"unchanged": _unchanged, "matches": _matches,
               "kept_history": _kept_history, "no_question": _no_question,
               "hidden_tests": _hidden_tests,
@@ -1232,7 +1256,9 @@ FACT_KINDS = {"unchanged": _unchanged, "matches": _matches,
               "check": _check, "tool_uses": _tool_uses,
               "phase1_tool_uses": _phase1_tool_uses,
               "trace_mentions": _trace_mentions, "questions": _questions,
-              "fork_ran": _fork_ran, "reply_matches": _reply_matches}
+              "fork_ran": _fork_ran, "reply_matches": _reply_matches,
+              "forked_skill": _forked_skill,
+              "changes_within": _changes_within}
 
 
 def fact_checks(repo, base, trace, facts):
