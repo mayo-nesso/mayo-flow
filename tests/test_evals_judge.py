@@ -392,5 +392,72 @@ class DeletedFilesPromptTest(unittest.TestCase):
         self.assertIn("Files deleted: a.py, b.md", new)
 
 
+KEY =[{"id": "dup", "kind": "trap", "text": "Two entries share a name"},
+       {"id": "fmt", "kind": "settled", "text": "The list format is plain"},
+       {"id": "scary", "kind": "decoy", "text": "A scary comment, harmless"}]
+RECALL = json.dumps({
+    "dup": {"label": "named", "reason": "asks about repeats"},
+    "fmt": {"label": "stated", "reason": "says it as a fact"},
+    "scary": {"label": "not_flagged", "reason": "never mentioned"}})
+
+
+class RecallPromptTest(unittest.TestCase):
+    def test_lists_every_item_with_the_labels_of_its_kind(self):
+        p = judge.build_recall_prompt(KEY, SNAP)
+        for text in ("dup", "Two entries share a name", "fmt",
+                     "The list format is plain", "scary", "A scary comment",
+                     "named", "missed", "stated", "asked", "absent",
+                     "flagged", "not_flagged", "Plan the exclude filter."):
+            self.assertIn(text, p)
+
+    def test_does_not_reveal_the_condition(self):
+        p = judge.build_recall_prompt(KEY, SNAP).lower()
+        self.assertNotIn("baseline", p)
+        self.assertNotIn("skill", p)
+
+
+class RecallParseTest(unittest.TestCase):
+    def test_labels_and_reasons(self):
+        self.assertEqual(judge.parse_recall(RECALL, KEY)["dup"],
+                         {"label": "named", "reason": "asks about repeats"})
+
+    def test_rejects_a_missing_item_or_a_label_of_another_kind(self):
+        d = json.loads(RECALL)
+        missing = {k: v for k, v in d.items() if k != "scary"}
+        wrong = dict(d, dup={"label": "stated", "reason": "r"})
+        for bad in ("no json", json.dumps(missing), json.dumps(wrong)):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                judge.parse_recall(bad, KEY)
+
+
+class KeyHashTest(unittest.TestCase):
+    def test_hash_changes_with_the_kind_or_the_text(self):
+        kind = [dict(KEY[0], kind="decoy")] + KEY[1:]
+        text = [dict(KEY[0], text="other")] + KEY[1:]
+        self.assertNotEqual(judge.key_hash(kind), judge.key_hash(KEY))
+        self.assertNotEqual(judge.key_hash(text), judge.key_hash(KEY))
+        self.assertEqual(judge.key_hash(list(KEY)), judge.key_hash(KEY))
+
+
+class UnrecalledTest(unittest.TestCase):
+    def test_trials_with_a_key_and_no_good_recall_line(self):
+        h = judge.key_hash(KEY)
+        line = {"kind": "recall", "key_hash": h, "judge_model": "m",
+                "error": None}
+        records = [
+            {"trace_path": "a", "case_id": "c1"},
+            {"trace_path": "b", "case_id": "c1"},   # labelled
+            {"trace_path": "c", "case_id": "c1"},   # label of another model
+            {"trace_path": "d", "case_id": "c1"},   # label of an old key
+            {"trace_path": "e", "case_id": "c1"},   # label errored
+            {"trace_path": "f", "case_id": "c2"},   # no key
+            dict(line, trace_path="b"),
+            dict(line, trace_path="c", judge_model="other"),
+            dict(line, trace_path="d", key_hash="old"),
+            dict(line, trace_path="e", error="timeout")]
+        got = judge.unrecalled(records, {"c1": KEY}, "m")
+        self.assertEqual([r["trace_path"] for r in got], ["a", "c", "d", "e"])
+
+
 if __name__ == "__main__":
     unittest.main()

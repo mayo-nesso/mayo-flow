@@ -678,6 +678,57 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual([r.get("kind") for r in self.results()],
                          [None, None])
 
+    KEY = [{"id": "dup", "kind": "trap", "text": "Two entries share a name"},
+           {"id": "fmt", "kind": "settled", "text": "The format is plain"}]
+    RECALL = json.dumps({"dup": {"label": "named", "reason": "r"},
+                         "fmt": {"label": "asked", "reason": "r"}})
+
+    def recall_suite(self, key=None):
+        self.write_suite({"skill": "my-skill", "fixture": "fx", "cases": [
+            {"id": "c1", "prompt": "/my-skill do it",
+             "key": key or self.KEY},
+            {"id": "c2", "prompt": "/my-skill do it"}]})
+
+    def recalls(self):
+        return [r for r in self.results() if r.get("kind") == "recall"]
+
+    def test_recall_command_labels_each_unlabelled_trial_once(self):
+        self.recall_suite()
+        self.cli("run", "my-suite", "--trials", "2")
+        with mock.patch.dict(os.environ, {"FAKE_JUDGE_REPLY": self.RECALL}):
+            out = self.cli("recall", "my-suite")
+            self.cli("recall", "my-suite")  # nothing left to label
+        trials = [r for r in self.results() if "kind" not in r]
+        lines = self.recalls()
+        self.assertEqual(sorted(r["trace_path"] for r in lines),
+                         sorted(r["trace_path"] for r in trials
+                                if r["case_id"] == "c1"))
+        self.assertEqual(len(lines), 2)
+        self.assertEqual(lines[0]["labels"]["fmt"]["label"], "asked")
+        self.assertEqual(lines[0]["judge_model"], "opus")
+        self.assertEqual(lines[0]["key_hash"], run.judge.key_hash(self.KEY))
+        self.assertIn("c1 trial 1", out)
+        self.assertNotIn("c2", out)
+
+    def test_recall_relabels_when_the_key_changes(self):
+        self.recall_suite()
+        self.cli("run", "my-suite")
+        with mock.patch.dict(os.environ, {"FAKE_JUDGE_REPLY": self.RECALL}):
+            self.cli("recall", "my-suite")
+            self.recall_suite(key=[dict(self.KEY[0], text="new text"),
+                                   self.KEY[1]])
+            self.cli("recall", "my-suite")
+        self.assertEqual(len(self.recalls()), 2)
+
+    def test_recall_usage_limit_writes_no_line_and_stops(self):
+        self.recall_suite()
+        self.cli("run", "my-suite", "--trials", "2")
+        with mock.patch.dict(os.environ, {"FAKE_JUDGE_LIMIT": "1"}):
+            with self.assertRaises(SystemExit) as cm:
+                self.cli("recall", "my-suite")
+        self.assertIn("resets 1:10pm", str(cm.exception))
+        self.assertEqual(self.recalls(), [])
+
     def test_judge_usage_limit_writes_no_error_line_and_stops(self):
         self.write_rubric()
         self.cli("run", "my-suite", "--trials", "2")

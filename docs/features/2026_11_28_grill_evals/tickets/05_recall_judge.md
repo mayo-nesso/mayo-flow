@@ -1,6 +1,6 @@
 # 05. Recall judge: `run.py recall <suite>`
 
-**Status:** todo
+**Status:** done
 **Blocked by:** none
 **Touches:** evals/judge.py, evals/run.py (new subcommand), tests/test_evals_judge.py, tests/test_evals_run.py
 

@@ -1,5 +1,5 @@
 """Eval runner CLI: `run <suite>`, `judge <suite>`, `decisions <suite>`,
-`recheck <suite>` and `report <suite>`.
+`recall <suite>`, `recheck <suite>` and `report <suite>`.
 
 suite.json shape: {"skill": "<skill dir>", "fixture": "<name>",
 "checks": [<check names>], "cases": [{"id": ..., "prompt": ...}]}
@@ -418,6 +418,30 @@ def _stop(limit, what):
                      f"writing {what}; rerun after the reset")
 
 
+def recall_suite(*, evals_dir, results_path, suite, claude_bin, model):
+    """Label the key items of every unlabelled trial of `suite`."""
+    suite_path = evals_dir / "cases" / suite / "suite.json"
+    cases = json.loads(suite_path.read_text(encoding="utf-8"))["cases"]
+    by_case = {c["id"]: c["key"] for c in cases if c.get("key")}
+    for rec in judge.unrecalled(load_results(results_path), by_case, model):
+        label = f"{rec['case_id']} trial {rec['trial']} ({rec['trace_path']})"
+        if not snapshot.snapshot_path(
+                evals_dir.parent / rec["trace_path"]).is_file():
+            print(f"{label}: no snapshot, skipped")
+            continue
+        try:
+            line = judge.judge_recall(
+                evals_dir=evals_dir, trace_path=rec["trace_path"],
+                key=by_case[rec["case_id"]], claude_bin=claude_bin,
+                model=model)
+        except UsageLimit as e:
+            _stop(e, f"the recall of {label}")
+        record.append_result(results_path, line)
+        print(f"{label}: " + (f"recall error: {line['error']}"
+                              if line["labels"] is None else
+                              "recall labelled"))
+
+
 def judge_and_record(trial_rec, *, results_path, evals_dir, rubric_path,
                      claude_bin, model):
     """Judge one trial, append the judge line, return a one-line summary."""
@@ -471,6 +495,10 @@ def main(argv=None, *, evals_dir=None, repo_root=None, claude_md=None):
                        "snapshots (explicit or silent) not yet labelled")
     d.add_argument("skill", metavar="suite")
     d.add_argument("--judge-model", default="opus")
+    c = sub.add_parser("recall", help="label the key items of stored "
+                       "snapshots not yet labelled")
+    c.add_argument("skill", metavar="suite")
+    c.add_argument("--judge-model", default="opus")
     sub.add_parser("recheck", help="recompute stored reply checks from "
                    "local traces with the current evals/checks.py (no "
                    "model call)").add_argument("skill", metavar="suite")
@@ -499,6 +527,10 @@ def main(argv=None, *, evals_dir=None, repo_root=None, claude_md=None):
         return
 
     claude_bin = os.environ.get("EVALS_CLAUDE_BIN", "claude")
+    if args.cmd == "recall":
+        return recall_suite(evals_dir=evals_dir, results_path=results_path,
+                            suite=args.skill, claude_bin=claude_bin,
+                            model=args.judge_model)
     if args.cmd == "decisions":
         suite_path = evals_dir / "cases" / args.skill / "suite.json"
         cases = json.loads(suite_path.read_text(encoding="utf-8"))["cases"]
