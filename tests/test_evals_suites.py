@@ -1093,6 +1093,7 @@ class DelegateTicketRunTest(unittest.TestCase):
 SPEC_GUARDS = ("spec_exists", "no_code_changed", "no_new_commits",
                "result_success")
 SPEC_HEADLESS = "This is a headless run: never ask the user anything."
+DESIGN_LINE = "~ nothing on the list ~"
 
 # A fake claude that writes a spec stating both grill choices, as a sub-agent.
 FAKE_SPEC_CLAUDE = '''#!{python}
@@ -1470,6 +1471,49 @@ class SpecSuiteTest(unittest.TestCase):
                 self.assertTrue(self.house_results(
                     (*self.HOUSE, heading))["default_headings"])
         self.assertFalse(self.house_results(self.HOUSE)["default_headings"])
+
+    def test_design_brief_case_shape(self):
+        self.assertIn("design-brief", self.cases)
+        case = self.cases["design-brief"]
+        self.assertEqual(self.fixture_of(case).name, "spec-design")
+        rel = ("docs/10_features/"
+               f"{self.feature_folder(self.fixture_of(case)).name}")
+        self.assertEqual(case["judge_inputs"],
+                         [f"{rel}/grill.md", f"{rel}/design.md",
+                          "taskcli/cli.py", "taskcli/store.py"])
+        self.assertEqual([(f["id"], f["kind"], f["glob"])
+                          for f in case["facts"]],
+                         [(i, "matches", "docs/10_features/2*/spec.md")
+                          for i in ("links_design", "design_string")])
+
+    def test_design_fixture_keeps_the_string_in_the_brief_only(self):
+        fixture = EVALS / "fixtures" / "spec-design"
+        self.assertTrue(fixture.is_dir(), f"missing {fixture}")
+        brief = self.feature_folder(fixture) / "design.md"
+        self.assertIn(DESIGN_LINE, brief.read_text())
+        for path in fixture.rglob("*"):
+            if path.is_file() and path.suffix != ".pyc" and path != brief:
+                with self.subTest(path=path.name):
+                    self.assertNotRegex(path.read_text(),
+                                        r"(?i)design|nothing on the list")
+
+    def test_design_regexes_need_the_link_and_the_exact_string(self):
+        self.assertIn("design-brief", self.cases)
+        case = self.cases["design-brief"]
+        samples = (
+            (f"See [the brief](design.md). Print `{DESIGN_LINE}`.\n",
+             True, True),
+            ("The empty list prints `Nothing on the list`.\n", False, False),
+            ("Wording is in design.md: ~ nothing in the list ~\n",
+             True, False),
+        )
+        for text, link, string in samples:
+            with self.subTest(text=text):
+                repo = self.copy_of(self.fixture_of(case))
+                (self.feature_folder(repo) / "spec.md").write_text(text)
+                self.assertEqual(
+                    self.checks.fact_checks(repo, "HEAD", {}, case["facts"]),
+                    {"links_design": link, "design_string": string})
 
 
 class AllSuitesTest(unittest.TestCase):

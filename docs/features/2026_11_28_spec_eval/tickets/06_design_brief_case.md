@@ -1,6 +1,6 @@
 # 06. Case `design-brief`
 
-**Status:** todo
+**Status:** done
 **Blocked by:** 03
 **Touches:** tests/test_evals_suites.py, evals/cases/spec/suite.json, evals/fixtures/spec-design/
 
