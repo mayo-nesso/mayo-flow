@@ -1118,6 +1118,15 @@ def _trace_mentions(repo, base, trace, fact):
     return any(s in i for i in inputs for s in fact["strings"])
 
 
+def _fork_ran(repo, base, trace, fact):
+    """A sub-agent wrote or edited a `spec.md`, so the fork really ran."""
+    forked = {"events": [e for e in trace.get("events", [])
+                         if e.get("parent_tool_use_id")]}
+    return any(name in ("Write", "Edit")
+               and os.path.basename(inp.get("file_path") or "") == "spec.md"
+               for name, inp in _tool_inputs(forked))
+
+
 GRILL_ITEM_RE = re.compile(r"^\d+\. ", re.M)
 
 
@@ -1191,7 +1200,8 @@ FACT_KINDS = {"unchanged": _unchanged, "matches": _matches,
               "unittest_green": _unittest_green,
               "check": _check, "tool_uses": _tool_uses,
               "phase1_tool_uses": _phase1_tool_uses,
-              "trace_mentions": _trace_mentions, "questions": _questions}
+              "trace_mentions": _trace_mentions, "questions": _questions,
+              "fork_ran": _fork_ran}
 
 
 def fact_checks(repo, base, trace, facts):

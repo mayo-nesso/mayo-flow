@@ -478,11 +478,11 @@ class HandoffResumeSuiteTest(unittest.TestCase):
     def test_handoff_file_may_be_written_with_write_or_edit(self):
         self.assertEqual(self.suite["allow_writes"], [".claude/handoff.md"])
         kinds = {f["kind"] for f in self.case["facts"]}
-        # every kind but the ones only the feature-start-e2e suite uses
+        # every kind but the ones only other suites use
         self.assertEqual(kinds, set(self.checks.FACT_KINDS)
                          - {"hidden_tests", "unittest_green", "check",
                             "questions", "tool_uses", "trace_mentions",
-                        "phase1_tool_uses"})
+                        "phase1_tool_uses", "fork_ran"})
 
     def test_prepare_plants_the_facts(self):
         text = self.case["prepare"]
