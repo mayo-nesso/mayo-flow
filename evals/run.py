@@ -343,7 +343,8 @@ def run_trial(*, name, case, suite, suite_hash, trial, evals_dir, repo_root,
             snapshot.write_snapshot(
                 snapshot.snapshot_path(trace_path),
                 snapshot.take_snapshot(repo, base, prompt=task,
-                                       result_text=trace.get("result_text")))
+                                       result_text=trace.get("result_text"),
+                                       inputs=case.get("judge_inputs")))
         except Exception as e:  # noqa: BLE001
             error = _join(error, f"snapshot failed: {e!r}")
         if check_error is None:
