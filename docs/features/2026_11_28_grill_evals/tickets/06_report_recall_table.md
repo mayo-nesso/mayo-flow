@@ -1,6 +1,6 @@
 # 06. Recall table in `report`
 
-**Status:** todo
+**Status:** done
 **Blocked by:** 05
 **Touches:** evals/report.py (`render_report`), evals/run.py (report wiring), tests/test_evals_report.py
 

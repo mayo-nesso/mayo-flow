@@ -9,7 +9,7 @@ import json
 import re
 from pathlib import Path
 
-from evals.judge import decisions_hash, mean
+from evals.judge import decisions_hash, key_hash, mean
 
 MIN_TRIALS = 2
 CLAUSE_CHECK = re.compile(r"^(s\d|n_)\w*")
@@ -372,22 +372,71 @@ def _sensitivity_table(records, mutants):
     return ["Mutant sensitivity", *_align(rows), *note]
 
 
+def _recall_table(trials, keys, recalls):
+    """Per case and condition, over the trials labelled for the current key
+    (labels of an older key are ignored): trap recall (named/total, plus the
+    named count of each trial), settled items stated and asked, decoys
+    flagged, and mean cost and tokens. `recalls` is the recall lines."""
+    conds, _ = _conditions(trials)
+    latest = {}  # (trace, hash) -> labels of the latest error-free line
+    for r in sorted((r for r in recalls if r["error"] is None),
+                    key=lambda r: r["ts"]):
+        latest[(r["trace_path"], r["key_hash"])] = r["labels"]
+    rows = [["case", "condition", "n", "traps", "per-trial", "settled",
+             "asked", "decoys", "cost", "tokens"]]
+    for case in sorted({t["case_id"] for t in trials}):
+        key = keys.get(case)
+        if not key:
+            continue
+        kinds = {k["id"]: k["kind"] for k in key}
+        for cond in conds:
+            ts = [t for t in trials if t["case_id"] == case
+                  and _condition(t) == cond
+                  and (t["trace_path"], key_hash(key)) in latest]
+            if not ts:
+                continue
+            labels = [[latest[(t["trace_path"], key_hash(key))][i]["label"]
+                       for i in kinds] for t in ts]
+            per_kind = {kind: [l for ls in labels
+                               for i, l in zip(kinds, ls) if kinds[i] == kind]
+                        for kind in ("trap", "settled", "decoy")}
+            named = [sum(l == "named" for l, i in zip(ls, kinds)
+                         if kinds[i] == "trap") for ls in labels]
+            rows.append([
+                case, cond, str(len(ts)),
+                f"{sum(named)}/{len(per_kind['trap'])}",
+                ",".join(map(str, named)),
+                f"{per_kind['settled'].count('stated')}/"
+                f"{len(per_kind['settled'])}",
+                str(per_kind["settled"].count("asked")),
+                str(per_kind["decoy"].count("flagged")),
+                _fmt(_mean([t.get("cost_usd") for t in ts]), "$%.2f"),
+                _fmt(_mean([(t.get("tokens") or {}).get("total")
+                            for t in ts]), "%.0f")])
+    if len(rows) == 1:
+        return []
+    return ["recall: traps named over total, settled items stated over "
+            "total, settled items asked, decoys flagged", *_align(rows)]
+
+
 def _isolated(r):
     """Plain-condition rows from before block_skills_hook.py could read the
     skills dir, so their baseline may have leaked the skill."""
     return _condition(r) == "skill" or r.get("isolation") == "skills-blocked"
 
 
-def render_report(records, decisions=None, mutants=None):
+def render_report(records, decisions=None, mutants=None, keys=None):
     """One block per suite_hash and CLAUDE.md (claude_md and
     claude_md_hash); blocks of all but the most recently run suite are
     flagged.
     `decisions` ({case id: the case's "decisions"}) adds the decisions table
     to end-to-end suites. `mutants` (the suite's mutants.json) adds the
     mutant sensitivity table. Rows with a `mutant` field appear only in the
-    clause and sensitivity tables."""
+    clause and sensitivity tables. `keys` ({case id: the case's "key"}) adds
+    the recall table when recall lines exist."""
     judgements = [r for r in records if r.get("kind") == "judge"]
     labelled = [r for r in records if r.get("kind") == "decisions"]
+    recalls = [r for r in records if r.get("kind") == "recall"]
     records = [r for r in records if "kind" not in r]  # trials, not judgements
     excluded = sum(not _isolated(r) for r in records)
     read = sum(bool(r.get("skill_read")) for r in records if _isolated(r))
@@ -427,6 +476,8 @@ def render_report(records, decisions=None, mutants=None):
             tables.insert(1, _e2e_table(recs))
             if decisions:
                 tables.insert(2, _decisions_table(recs, decisions, labelled))
+        if keys and recalls:
+            tables.append(_recall_table(recs, keys, recalls))
         clauses = _clause_table(all_recs)
         if clauses:
             tables.append(clauses)

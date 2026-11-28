@@ -9,6 +9,7 @@ sys.path.insert(0, str(ROOT))
 
 from evals import record  # noqa: E402
 from evals.judge import decisions_hash  # noqa: E402
+from evals.judge import key_hash as key_hash_of  # noqa: E402
 from evals.report import load_results, render_report  # noqa: E402
 
 
@@ -457,6 +458,70 @@ class EndToEndReportTest(unittest.TestCase):
         self.assertNotIn("end-to-end", render_report([rec()]))
         self.assertNotIn("end-to-end", render_report(
             [crec("s1", "skill", 1.0, 3000, phase2=(0.4, 8, 1000))]))
+
+
+class RecallReportTest(unittest.TestCase):
+    KEY = [{"id": "t1", "kind": "trap", "text": "a"},
+           {"id": "t2", "kind": "trap", "text": "b"},
+           {"id": "t3", "kind": "trap", "text": "c"},
+           {"id": "s1", "kind": "settled", "text": "d"},
+           {"id": "s2", "kind": "settled", "text": "e"},
+           {"id": "d1", "kind": "decoy", "text": "f"}]
+
+    def trials(self):
+        return [crec("a", "skill", 1.0, 1000), crec("b", "skill", 3.0, 3000),
+                crec("c", "baseline", 0.5, 500)]
+
+    def recall(self, trace, labels, key_hash=None, ts="2026-11-18T12:00:00Z"):
+        return {"kind": "recall", "ts": ts, "trace_path": trace,
+                "labels": {k: {"label": v, "reason": "x"}
+                           for k, v in labels.items()},
+                "judge_model": "opus",
+                "key_hash": key_hash or key_hash_of(self.KEY),
+                "cost_usd": 0.1, "error": None}
+
+    def lines(self):
+        return [
+            self.recall("a", {"t1": "named", "t2": "named", "t3": "missed",
+                              "s1": "stated", "s2": "asked",
+                              "d1": "flagged"}),
+            self.recall("b", {"t1": "named", "t2": "missed", "t3": "missed",
+                              "s1": "stated", "s2": "stated",
+                              "d1": "not_flagged"}),
+            self.recall("c", {"t1": "missed", "t2": "missed", "t3": "missed",
+                              "s1": "absent", "s2": "asked",
+                              "d1": "not_flagged"})]
+
+    def rows(self, out):
+        lines = block(out, "recall")
+        return {(l.split()[0], l.split()[1]): l for l in lines[2:]}
+
+    def test_table_shows_every_column_per_case_and_condition(self):
+        out = render_report(self.trials() + self.lines(),
+                            keys={"c1": self.KEY})
+        header = block(out, "recall")[1].split()
+        self.assertEqual(header, ["case", "condition", "n", "traps",
+                                  "per-trial", "settled", "asked", "decoys",
+                                  "cost", "tokens"])
+        rows = self.rows(out)
+        self.assertEqual(rows[("c1", "skill")].split(),
+                         ["c1", "skill", "2", "3/6", "2,1", "3/4", "1", "1",
+                          "$2.00", "2000"])
+        self.assertEqual(rows[("c1", "baseline")].split(),
+                         ["c1", "baseline", "1", "0/3", "0", "0/2", "1", "0",
+                          "$0.50", "500"])
+
+    def test_labels_of_an_old_key_are_ignored(self):
+        old = dict(self.lines()[0], key_hash="old")
+        out = render_report(self.trials() + [old], keys={"c1": self.KEY})
+        self.assertNotIn("recall", out)
+
+    def test_rows_without_recall_lines_render_as_before(self):
+        trials = self.trials()
+        self.assertEqual(render_report(trials, keys={"c1": self.KEY}),
+                         render_report(trials))
+        self.assertEqual(render_report(trials + self.lines()),
+                         render_report(trials))
 
 
 if __name__ == "__main__":

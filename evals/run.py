@@ -565,7 +565,8 @@ def main(argv=None, *, evals_dir=None, repo_root=None, claude_md=None):
                    if mutants_path.is_file() else None)
         print(render_report(load_results(results_path), decisions={
             c["id"]: c["decisions"] for c in cases if "decisions" in c},
-            mutants=mutants))
+            mutants=mutants,
+            keys={c["id"]: c["key"] for c in cases if c.get("key")}))
         return
 
     if args.cmd == "recheck":
