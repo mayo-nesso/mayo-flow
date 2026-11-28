@@ -1249,6 +1249,31 @@ def _changes_within(repo, base, trace, fact):
                for path in (line[3:] for line in out.splitlines()))
 
 
+Q_ITEM_RE = re.compile(r"^[ \t>*#-]*Q\d+\b", re.M)
+
+
+def _replies(trace):
+    """One reply per call; the single `result_text` when there is no list."""
+    if "replies" in trace:
+        return trace["replies"]
+    return [trace.get("result_text") or ""]
+
+
+def _rounds(repo, base, trace, fact):
+    """The number of replies that hold at least one `Q<n>` item."""
+    return sum(bool(Q_ITEM_RE.search(r)) for r in _replies(trace))
+
+
+def _each_question_recommends(repo, base, trace, fact):
+    """At least one `Q<n>` item exists, and each item's block (to the next
+    item or the end of the reply) says "recommend"."""
+    blocks = []
+    for reply in _replies(trace):
+        starts = [m.start() for m in Q_ITEM_RE.finditer(reply)]
+        blocks += [reply[a:b] for a, b in zip(starts, starts[1:] + [None])]
+    return bool(blocks) and all("recommend" in b.lower() for b in blocks)
+
+
 FACT_KINDS = {"unchanged": _unchanged, "matches": _matches,
               "kept_history": _kept_history, "no_question": _no_question,
               "hidden_tests": _hidden_tests,
@@ -1258,7 +1283,9 @@ FACT_KINDS = {"unchanged": _unchanged, "matches": _matches,
               "trace_mentions": _trace_mentions, "questions": _questions,
               "fork_ran": _fork_ran, "reply_matches": _reply_matches,
               "forked_skill": _forked_skill,
-              "changes_within": _changes_within}
+              "changes_within": _changes_within,
+              "rounds": _rounds,
+              "each_question_recommends": _each_question_recommends}
 
 
 def fact_checks(repo, base, trace, facts):

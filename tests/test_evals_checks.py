@@ -2279,3 +2279,41 @@ class ChangesWithinTest(RepoCase):
 
     def test_true_for_a_clean_tree(self):
         self.assertTrue(self.within(["decisions.md"]))
+
+
+class ReplyFactsTest(RepoCase):
+    def fact(self, kind, trace):
+        return checks.fact_checks(self.repo, "main", trace,
+                                  [{"id": "r", "kind": kind}])["r"]
+
+    def test_rounds_counts_replies_with_a_question(self):
+        trace = {"replies": ["Q1. a?\nrecommended: x", "done", "Q1. b?"]}
+        self.assertEqual(self.fact("rounds", trace), 2)
+
+    def test_rounds_is_zero_without_a_question(self):
+        self.assertEqual(self.fact("rounds", {"replies": ["1. a?", "ok"]}), 0)
+
+    def test_rounds_falls_back_to_result_text(self):
+        self.assertEqual(self.fact("rounds", {"result_text": "Q1. a?"}), 1)
+
+    def test_recommends_true_when_every_item_recommends(self):
+        text = "Q1. a?\nRecommended: x\nQ2. b?\nI recommend y"
+        self.assertTrue(self.fact("each_question_recommends",
+                                  {"replies": [text]}))
+
+    def test_recommends_false_when_one_item_lacks_it(self):
+        text = "Q1. a?\nRecommended: x\nQ2. b?\nno idea"
+        self.assertFalse(self.fact("each_question_recommends",
+                                   {"replies": [text]}))
+
+    def test_recommends_false_without_items(self):
+        self.assertFalse(self.fact("each_question_recommends",
+                                   {"replies": ["1. a? recommended"]}))
+
+    def test_recommends_reads_items_across_replies(self):
+        trace = {"replies": ["Q1. a? recommended", "Q2. b? nothing"]}
+        self.assertFalse(self.fact("each_question_recommends", trace))
+
+    def test_recommends_falls_back_to_result_text(self):
+        self.assertTrue(self.fact("each_question_recommends",
+                                  {"result_text": "Q1. a? RECOMMENDED x"}))

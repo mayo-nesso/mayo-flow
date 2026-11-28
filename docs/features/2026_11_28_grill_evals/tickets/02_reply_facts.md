@@ -1,8 +1,9 @@
 # 02. Reply fact kinds `rounds` and `each_question_recommends`
 
-**Status:** todo
+**Status:** done
 **Blocked by:** none
-**Touches:** evals/checks.py (`FACT_KINDS`), tests/test_evals_checks.py
+**Touches:** evals/checks.py (`FACT_KINDS`), tests/test_evals_checks.py,
+tests/test_evals_suites.py
 
 ## Behavior
 
