@@ -1,6 +1,6 @@
 # 03. grill-prep suite tracer: the `persist-tags` case
 
-**Status:** todo
+**Status:** done
 **Blocked by:** 01
 **Touches:** evals/cases/grill-prep/ (new), tests/test_evals_suites.py
 

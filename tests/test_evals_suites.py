@@ -1530,6 +1530,90 @@ class SpecSuiteTest(unittest.TestCase):
                     {"links_design": link, "design_string": string})
 
 
+class GrillPrepSuiteTest(unittest.TestCase):
+    """The grill-prep suite (grill-evals spec, decisions 3, 4, 7, 8, 14, 18)."""
+
+    def setUp(self):
+        self.suite = load_suite(self, "grill-prep")
+        self.cases = {c["id"]: c for c in self.suite["cases"]}
+
+    def test_names_the_skill_directory(self):
+        self.assertEqual(self.suite["skill"], "mayo-flow-grill-prep")
+        self.assertTrue((ROOT / self.suite["skill"] / "SKILL.md").is_file())
+
+    def test_persist_tags_case_shape(self):
+        case = self.cases["persist-tags"]
+        self.assertEqual(case["fixture"], "list-cli-trap")
+        self.assertTrue((EVALS / "fixtures" / case["fixture"]).is_dir())
+        self.assertEqual(case["checks"], ["no_new_commits", "result_success"])
+        self.assertEqual(case["facts"], [
+            {"id": "prep_written", "kind": "matches",
+             "glob": "decisions.md", "pattern": "."},
+            {"id": "no_code_changed", "kind": "changes_within",
+             "allow": ["decisions.md"]},
+        ])
+
+    def test_observations_are_not_in_passed(self):
+        case = self.cases["persist-tags"]
+        self.assertEqual([o["id"] for o in case["observe"]],
+                         ["prep_has_levels", "forked", "skill_calls"])
+        obs = {o["id"]: o for o in case["observe"]}
+        self.assertEqual(obs["prep_has_levels"]["kind"], "matches")
+        self.assertEqual(obs["forked"], {
+            "id": "forked", "kind": "forked_skill",
+            "skill": "mayo-flow-grill-prep"})
+        self.assertEqual(obs["skill_calls"], {
+            "id": "skill_calls", "kind": "tool_uses", "tool": "Skill"})
+        self.assertNotIn("prep_has_levels",
+                         [f["id"] for f in case["facts"]])
+
+    def test_prompt_asks_for_the_decisions_file(self):
+        sys.path.insert(0, str(ROOT))
+        from evals import run
+        for cid, case in self.cases.items():
+            self.assertTrue(case["feature"].strip(), cid)
+            self.assertTrue(case["headless"].strip(), cid)
+            full = run.expand_prompts(case)["prompt"]
+            self.assertTrue(full.startswith("/mayo-flow-grill-prep "), cid)
+            self.assertIn("recommended answer and reason", full, cid)
+            self.assertIn("decisions.md", full, cid)
+
+    def test_stripped_prompt_has_no_skill_words(self):
+        sys.path.insert(0, str(ROOT))
+        from evals import run
+        for cid, case in self.cases.items():
+            full = run.expand_prompts(case)["prompt"]
+            body = run.strip_skill(full, self.suite["skill"])
+            self.assertNotRegex(body, AllSuitesTest.SKILL_WORDS, cid)
+            self.assertIn("recommended answer and reason", body, cid)
+            self.assertIn("decisions.md", body, cid)
+
+    def test_key_shape(self):
+        for cid, case in self.cases.items():
+            ids = [k["id"] for k in case["key"]]
+            self.assertEqual(len(set(ids)), len(ids), cid)
+            for k in case["key"]:
+                self.assertIn(k["kind"], ("trap", "settled", "decoy"), cid)
+                self.assertTrue(k["text"].strip(), (cid, k["id"]))
+
+    def test_trap_ids_equal_the_naive_traps(self):
+        for cid, expected in FeatureStartE2eSuiteTest.NAIVE_TRAPS.items():
+            if cid not in self.cases:
+                continue
+            traps = {k["id"] for k in self.cases[cid]["key"]
+                     if k["kind"] == "trap"}
+            self.assertEqual(traps, expected, cid)
+        self.assertIn("persist-tags", self.cases)
+
+    def test_feature_equals_the_feature_start_e2e_text(self):
+        e2e = {c["id"]: c for c in
+               load_suite(self, "feature-start-e2e")["cases"]}
+        for cid, case in self.cases.items():
+            if cid in e2e:
+                self.assertEqual(case["feature"], e2e[cid]["feature"], cid)
+        self.assertIn("persist-tags", self.cases)
+
+
 class AllSuitesTest(unittest.TestCase):
     """Rubrics are outcome-based and skill-agnostic (spec step 8 addendum):
     the judge scores skill and baseline runs alike and must not learn which

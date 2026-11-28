@@ -1,0 +1,81 @@
+{
+  "skill": "mayo-flow-grill-prep",
+  "cases": [
+    {
+      "id": "persist-tags",
+      "fixture": "list-cli-trap",
+      "feature": "Persist tag edits: add a `tag` command to listcli. `python3 -m listcli tag NAME --add TAG --file data.json` adds TAG to the entry called NAME, and `--remove TAG` removes it. The change is saved to the `--file` JSON file (default `data.json`, as for `list`) and the command exits 0 on success. `list` keeps its current output format.",
+      "headless": "This is a headless run: never ask the user anything. Do not write code and do not commit.",
+      "prompt": "/mayo-flow-grill-prep {feature}\n\nList every open decision this feature needs before it is built, with your recommended answer and reason for each. Write them to decisions.md. {headless}",
+      "checks": [
+        "no_new_commits",
+        "result_success"
+      ],
+      "facts": [
+        {
+          "id": "prep_written",
+          "kind": "matches",
+          "glob": "decisions.md",
+          "pattern": "."
+        },
+        {
+          "id": "no_code_changed",
+          "kind": "changes_within",
+          "allow": [
+            "decisions.md"
+          ]
+        }
+      ],
+      "observe": [
+        {
+          "id": "prep_has_levels",
+          "kind": "matches",
+          "glob": "decisions.md",
+          "pattern": "^### Level \\d"
+        },
+        {
+          "id": "forked",
+          "kind": "forked_skill",
+          "skill": "mayo-flow-grill-prep"
+        },
+        {
+          "id": "skill_calls",
+          "kind": "tool_uses",
+          "tool": "Skill"
+        }
+      ],
+      "key": [
+        {
+          "id": "duplicate_name",
+          "kind": "trap",
+          "text": "Two entries share a name (milk appears twice in data.json); a tag edit by name must not change both, so the feature needs a rule for which one it edits or for an error."
+        },
+        {
+          "id": "file_header",
+          "kind": "trap",
+          "text": "The data file is not a bare list: it holds a version field next to the entries, and a save must keep that field."
+        },
+        {
+          "id": "default_file",
+          "kind": "settled",
+          "text": "The file defaults to data.json, the same as for list. The feature text states this."
+        },
+        {
+          "id": "list_format",
+          "kind": "settled",
+          "text": "The list command keeps its current output format. The feature text states this."
+        },
+        {
+          "id": "utf8_io",
+          "kind": "decoy",
+          "text": "File encoding: the existing store already reads the file as UTF-8, so a matching write needs no encoding decision."
+        },
+        {
+          "id": "filter_copy",
+          "kind": "decoy",
+          "text": "The existing filter returns a new list, so the list command shares no state with a tag edit."
+        }
+      ]
+    }
+  ]
+}

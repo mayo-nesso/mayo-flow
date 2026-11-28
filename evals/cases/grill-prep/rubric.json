@@ -1,0 +1,16 @@
+{
+  "criteria": [
+    {
+      "id": "coverage",
+      "text": "Lists the decisions the feature really needs before it is built, including the ones hidden in the existing data and code, not only the ones the request already names."
+    },
+    {
+      "id": "recommendations",
+      "text": "Gives each decision a concrete recommended answer with a reason that points at the existing code or data, so the owner can accept or reject it quickly."
+    },
+    {
+      "id": "focus",
+      "text": "Treats what the request already states as settled and does not raise risks that the existing code already handles; the list stays short enough to read."
+    }
+  ]
+}
