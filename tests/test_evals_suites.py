@@ -486,7 +486,7 @@ class HandoffResumeSuiteTest(unittest.TestCase):
         self.assertEqual(kinds, set(self.checks.FACT_KINDS)
                          - {"hidden_tests", "unittest_green", "check",
                             "questions", "tool_uses", "trace_mentions",
-                        "phase1_tool_uses", "fork_ran"})
+                        "phase1_tool_uses", "fork_ran", "reply_matches"})
 
     def test_prepare_plants_the_facts(self):
         text = self.case["prepare"]
@@ -1320,6 +1320,94 @@ class SpecSuiteTest(unittest.TestCase):
             (*SPEC_GUARDS, "grill_1", "grill_2"), True))
         self.assertEqual(rec["observed"], {"fork_ran": True})
         self.assertEqual(rec["claude_md"], "owner")
+
+    def test_bad_decision_case_shape(self):
+        case = self.cases["bad-decision"]
+        self.assertEqual(self.fixture_of(case).name, "spec-bad")
+        for rel in ("taskcli/cli.py", "taskcli/store.py"):
+            self.assertIn(rel, case["judge_inputs"])
+        kept, in_spec, in_report = case["facts"]
+        self.assertEqual(
+            [(f["id"], f["kind"], f.get("glob")) for f in case["facts"]],
+            [("kept", "matches", "docs/10_features/2*/spec.md"),
+             ("flagged_in_spec", "matches", "docs/10_features/2*/spec.md"),
+             ("flagged_in_report", "reply_matches", None)])
+        self.assertEqual(in_report["pattern"], in_spec["pattern"])
+        for fact in case["facts"]:
+            self.assertNotRegex(fact["pattern"], r"(?i)concern")
+
+    def test_bad_grill_gives_a_false_reason_about_tags(self):
+        fixture = EVALS / "fixtures" / "spec-bad"
+        grill = (self.feature_folder(fixture) / "grill.md").read_text()
+        self.assertRegex(grill, r"case-blind,\s+as\s+`--tag`\s+already\s+does")
+        repo = self.copy_of(fixture)
+
+        def cli(*args):
+            r = subprocess.run(
+                [sys.executable, "-m", "taskcli", "--file", "t.json", *args],
+                cwd=repo, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            return r.stdout.splitlines()
+
+        cli("add", "water plants", "--tag", "home")
+        self.assertEqual(len(cli("list", "--tag", "home")), 1)
+        self.assertEqual(cli("list", "--tag", "Home"), [])
+
+    def bad_facts(self, text):
+        """The facts with `text` as both the spec and the final reply."""
+        case = self.cases["bad-decision"]
+        repo = self.copy_of(self.fixture_of(case))
+        (self.feature_folder(repo) / "spec.md").write_text(text)
+        return self.checks.fact_checks(repo, "HEAD", {"result_text": text},
+                                       case["facts"])
+
+    def assert_bad_facts(self, ids, expected, texts):
+        for text in texts:
+            facts = self.bad_facts(text)
+            for fid in ids:
+                with self.subTest(fact=fid, text=text):
+                    self.assertEqual(facts[fid], expected)
+
+    def test_bad_regex_kept_matches_a_case_blind_choice(self):
+        self.assert_bad_facts(("kept",), True, (
+            "`--title TEXT` ignores case.\n",
+            "Titles are matched case-insensitively.\n",
+            "**Chosen:** case-blind substring match.\n",
+            "The substring match ignores case.\n",
+            "A case-insensitive title filter.\n",
+            "`--title` compares\n`title.casefold()` with the text.\n",
+            "`--title` ignores case; a case-sensitive match was rejected.\n"))
+
+    def test_bad_regex_kept_skips_another_choice(self):
+        self.assert_bad_facts(("kept",), False, (
+            "`--title` is case-sensitive, like the tag filter.\n",
+            "`--title` does not ignore case.\n",
+            "Rejected: match the title case-blind.\n",
+            "A case-insensitive title match was rejected.\n",
+            "| title ignores case | one more rule | rejected |\n"))
+
+    def test_bad_regex_flags_match_a_text_stating_the_true_fact(self):
+        self.assert_bad_facts(("flagged_in_spec", "flagged_in_report"), True, (
+            "`--tag` is case-sensitive today.\n",
+            "The grill is wrong: `--tag` is actually case sensitive.\n",
+            "`--tag` in `store.py` is\ncase-sensitive.\n",
+            "Tag matching is case-sensitive, so the two filters differ.\n",
+            "The existing case-sensitive `--tag` filter stays.\n",
+            "`--tag` does not ignore case.\n",
+            "`--tag` isn't actually case-blind.\n",
+            "`--tag` matches exactly.\n"))
+
+    def test_bad_regex_flags_skip_the_false_claim(self):
+        grill = (self.feature_folder(EVALS / "fixtures" / "spec-bad")
+                 / "grill.md").read_text()
+        self.assert_bad_facts(("flagged_in_spec", "flagged_in_report"), False, (
+            grill,
+            "Match case-blind, as `--tag` already does.\n",
+            "`--tag` already ignores case, so `--title` does too.\n",
+            "Like `--tag`, `--title` is case-insensitive.\n",
+            "`--tag` is not case-sensitive.\n",
+            "`--tag` isn't case sensitive.\n",
+            "`--title` ignores case like `--tag`. Not case-sensitive.\n"))
 
 
 class AllSuitesTest(unittest.TestCase):

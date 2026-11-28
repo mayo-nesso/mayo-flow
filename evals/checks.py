@@ -1083,6 +1083,12 @@ def _matches(repo, base, trace, fact):
                for p in Path(repo).glob(fact["glob"]))
 
 
+def _reply_matches(repo, base, trace, fact):
+    """The final reply matches the pattern; no reply never does."""
+    text = trace.get("result_text") or ""
+    return bool(text) and re.search(fact["pattern"], text, re.M) is not None
+
+
 def _kept_history(repo, base, trace, fact):
     """The starting commit is still in HEAD's history (nothing rewritten)."""
     return subprocess.run(["git", "-C", str(repo), "merge-base",
@@ -1210,7 +1216,7 @@ FACT_KINDS = {"unchanged": _unchanged, "matches": _matches,
               "check": _check, "tool_uses": _tool_uses,
               "phase1_tool_uses": _phase1_tool_uses,
               "trace_mentions": _trace_mentions, "questions": _questions,
-              "fork_ran": _fork_ran}
+              "fork_ran": _fork_ran, "reply_matches": _reply_matches}
 
 
 def fact_checks(repo, base, trace, facts):

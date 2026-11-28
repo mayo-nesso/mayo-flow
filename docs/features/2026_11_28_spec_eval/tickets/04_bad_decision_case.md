@@ -1,6 +1,6 @@
 # 04. Case `bad-decision` and fact kind `reply_matches`
 
-**Status:** todo
+**Status:** done
 **Blocked by:** 03
 **Touches:** evals/checks.py (`FACT_KINDS`), tests/test_evals_checks.py, tests/test_evals_suites.py, evals/cases/spec/suite.json, evals/fixtures/spec-bad/
 
