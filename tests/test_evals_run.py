@@ -487,6 +487,23 @@ class RunnerTest(unittest.TestCase):
                          {"docs/10_features/2026_11_18_x/grill.md",
                           "docs/10_features/2026_11_18_x/spec.md"})
 
+    def test_case_judge_inputs_are_saved_in_the_snapshot(self):
+        self.write_suite({"skill": "my-skill", "fixture": "fx",
+                          "cases": [{"id": "c1", "prompt": "/my-skill do it",
+                                     "judge_inputs": ["app.py"]}]})
+        self.cli("run", "my-suite")
+        (rec,) = self.results()
+        snap = json.loads(snapshot.snapshot_path(
+            self.evals.parent / rec["trace_path"]).read_text())
+        self.assertEqual(snap["inputs"], {"app.py": "print(1)\n"})
+
+    def test_case_without_judge_inputs_saves_none(self):
+        self.cli("run", "my-suite")
+        (rec,) = self.results()
+        snap = json.loads(snapshot.snapshot_path(
+            self.evals.parent / rec["trace_path"]).read_text())
+        self.assertNotIn("inputs", snap)
+
     def test_case_fixture_setup_false_skips_the_setup_script(self):
         fx = self.evals / "fixtures" / "fx"
         (fx / "setup.sh").write_text("touch from_setup.txt\n")

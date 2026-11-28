@@ -89,6 +89,43 @@ class SnapshotTest(unittest.TestCase):
         self.assertEqual(s["truncated"], ["a.txt", "b.txt"])
         self.assertEqual(s["omitted"], ["c.txt"])
 
+    def test_inputs_are_read_at_the_base_commit(self):
+        write(self.repo, "app.py", "print(2)\n")
+        git(self.repo, "commit", "-am", "feat: change app")
+        write(self.repo, "app.py", "print(3)\n")
+        (self.repo / "same.txt").unlink()
+        s = self.snap(inputs=["app.py", "same.txt"])
+        self.assertEqual(s["inputs"], {"app.py": "print(1)\n",
+                                       "same.txt": "unchanged\n"})
+        self.assertEqual(s["inputs_missing"], [])
+        self.assertEqual(s["inputs_truncated"], [])
+
+    def test_missing_input_is_skipped_and_listed_apart_from_omitted(self):
+        write(self.repo, "later.md", "not in the base commit\n")
+        s = self.snap(inputs=["later.md", "nope.md", "app.py"])
+        self.assertEqual(s["inputs"], {"app.py": "print(1)\n"})
+        self.assertEqual(s["inputs_missing"], ["later.md", "nope.md"])
+        self.assertEqual(s["omitted"], [])
+
+    def test_inputs_obey_the_per_file_cap(self):
+        write(self.repo, "big.txt", "b" * 50)
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-m", "chore: add big")
+        self.base = git(self.repo, "rev-parse", "HEAD")
+        s = self.snap(inputs=["big.txt", "app.py"], max_file=30)
+        self.assertEqual(s["inputs"]["big.txt"], "b" * 30)
+        self.assertEqual(s["inputs_truncated"], ["big.txt"])
+        # a cut input is not a cut work file
+        self.assertEqual(s["truncated"], [])
+
+    def test_no_inputs_keeps_the_old_shape(self):
+        old = {"prompt", "result_text", "branch", "commits", "files",
+               "truncated", "omitted"}
+        self.assertEqual(set(self.snap()), old)
+        for none in (None, []):
+            with self.subTest(inputs=none):
+                self.assertEqual(set(self.snap(inputs=none)), old)
+
     def test_write_and_path_beside_the_trace(self):
         trace = self.repo / "traces" / "c1-20261119T000000Z-1.jsonl"
         trace.parent.mkdir()

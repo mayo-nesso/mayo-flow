@@ -1,6 +1,6 @@
 # 02. `judge_inputs`: the judge sees what the work started from
 
-**Status:** todo
+**Status:** done
 **Blocked by:** none
 **Touches:** evals/snapshot.py, evals/judge.py (`build_prompt`), evals/run.py (`run_trial`), tests/test_evals_snapshot.py, tests/test_evals_judge.py, tests/test_evals_run.py
 
