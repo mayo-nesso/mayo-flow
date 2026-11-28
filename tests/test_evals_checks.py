@@ -939,6 +939,22 @@ class FactChecksTest(RepoCase):
         self.assertFalse(self.fork_ran(read, {"type": "system"}))
         self.assertFalse(self.fork_ran())
 
+    def reply_matches(self, trace):
+        return self.run_fact(
+            {"kind": "reply_matches", "pattern": r"^Colour is blue"}, trace)
+
+    def test_reply_matches_a_pattern_in_the_reply(self):
+        self.assertTrue(self.reply_matches(
+            {"result_text": "Done.\nColour is blue."}))
+
+    def test_reply_matches_not_when_the_pattern_is_absent(self):
+        self.assertFalse(self.reply_matches({"result_text": "Done."}))
+
+    def test_reply_matches_not_without_a_reply(self):
+        for trace in ({}, {"result_text": None}, {"result_text": ""}):
+            with self.subTest(trace=trace):
+                self.assertFalse(self.reply_matches(trace))
+
     def test_unknown_kind_raises(self):
         with self.assertRaises(ValueError):
             self.run_fact({"kind": "nope"})
