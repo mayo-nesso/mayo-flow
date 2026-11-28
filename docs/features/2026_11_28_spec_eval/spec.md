@@ -94,7 +94,8 @@ marked "(spec)". The grill numbers are given in brackets.
   from the working tree. A run that edits `grill.md` must not change what the
   judge compares against.
 - Inputs use the same size cap as files (`MAX_FILE`). A missing path is
-  skipped and listed under `omitted`.
+  skipped and listed under a separate `inputs_missing` key, apart from the
+  size list `omitted`.
 - **Backward compatible:** no key, no `inputs`, no new section. Old snapshots
   judge as before.
 - **Why:** `grill.md` and the code are in the base commit, so the snapshot
