@@ -1,6 +1,6 @@
 # 01. Fact kind `fork_ran`
 
-**Status:** todo
+**Status:** done
 **Blocked by:** none
 **Touches:** evals/checks.py (`FACT_KINDS`), tests/test_evals_checks.py
 
