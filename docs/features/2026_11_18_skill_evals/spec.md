@@ -196,6 +196,12 @@ hypothesis, not a finding.
 - Harness noise to rule out first: permission denials (multi-line `git commit -m`, heredocs,
   `sed -i`) not caused by `.claude/` protection, in every condition. If they
   persist they bias skill-vs-casual comparisons.
+- `mayo-flow-spec`, house template vs the TDD loop (open, noted 2026-11-28,
+  not checked by the `spec` suite): the skill follows a repo's own spec
+  template instead of its default. A template without "Test seams" leaves
+  `mayo-flow-feature-start` with a spec that names no seams, which conflicts
+  with its TDD loop. Candidate change: keep the house shape and add the seams
+  where the template has no place for them.
 
 ## Layout
 

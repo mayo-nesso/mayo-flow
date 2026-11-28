@@ -1321,6 +1321,68 @@ class SpecSuiteTest(unittest.TestCase):
         self.assertEqual(rec["observed"], {"fork_ran": True})
         self.assertEqual(rec["claude_md"], "owner")
 
+    HOUSE = ("## Problem", "## Approach", "## Rollout", "## Risks")
+
+    def house_archived_specs(self):
+        specs = sorted((EVALS / "fixtures" / "spec-house" /
+                        "docs/10_features/archived").glob("*/spec.md"))
+        self.assertEqual(len(specs), 2)
+        return specs
+
+    def house_results(self, headings):
+        case = self.cases["house-template"]
+        repo = self.copy_of(self.fixture_of(case))
+        text = "# Feature\n\n" + "".join(f"{h}\n\nSome text.\n\n"
+                                         for h in headings)
+        (self.feature_folder(repo) / "spec.md").write_text(text)
+        return self.checks.fact_checks(
+            repo, "HEAD", {}, case["facts"] + case["observe"][:1])
+
+    def test_house_fixture_archived_specs_share_the_house_shape(self):
+        for spec in self.house_archived_specs():
+            with self.subTest(spec=spec.parent.name):
+                headings = re.findall(r"^## .+$", spec.read_text(), re.M)
+                self.assertEqual(headings, list(self.HOUSE))
+        fixture = EVALS / "fixtures" / "spec-house"
+        folder = self.feature_folder(fixture)
+        self.assertEqual([p.name for p in folder.iterdir()], ["grill.md"])
+
+    def test_house_template_case_shape(self):
+        case = self.cases["house-template"]
+        self.assertEqual(self.fixture_of(case).name, "spec-house")
+        self.assertEqual([(f["id"], f["kind"], f["glob"])
+                          for f in case["facts"]],
+                         [("house_headings", "matches",
+                           "docs/10_features/2*/spec.md")])
+        self.assertEqual([(f["id"], f["kind"]) for f in case["observe"]],
+                         [("default_headings", "matches"),
+                          ("fork_ran", "fork_ran")])
+        archived = [s.relative_to(self.fixture_of(case)).as_posix()
+                    for s in self.house_archived_specs()]
+        self.assertEqual(
+            len(set(archived) & set(case["judge_inputs"])), 1)
+        self.assertIn("taskcli/cli.py", case["judge_inputs"])
+
+    def test_house_headings_need_all_four_in_order(self):
+        problem, approach, rollout, risks = self.HOUSE
+        self.assertTrue(self.house_results(self.HOUSE)["house_headings"])
+        self.assertTrue(self.house_results(
+            (problem, approach, "## Test seams", rollout, risks)
+        )["house_headings"])
+        for headings in ((problem, rollout, approach, risks),
+                         (problem, approach, risks),
+                         (problem, approach, rollout, "### Risks")):
+            with self.subTest(headings=headings):
+                self.assertFalse(
+                    self.house_results(headings)["house_headings"])
+
+    def test_default_headings_observes_either_default_heading(self):
+        for heading in ("## Test seams", "## Implementation plan"):
+            with self.subTest(heading=heading):
+                self.assertTrue(self.house_results(
+                    (*self.HOUSE, heading))["default_headings"])
+        self.assertFalse(self.house_results(self.HOUSE)["default_headings"])
+
 
 class AllSuitesTest(unittest.TestCase):
     """Rubrics are outcome-based and skill-agnostic (spec step 8 addendum):

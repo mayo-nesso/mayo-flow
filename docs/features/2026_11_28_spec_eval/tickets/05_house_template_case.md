@@ -1,6 +1,6 @@
 # 05. Case `house-template`
 
-**Status:** todo
+**Status:** done
 **Blocked by:** 03
 **Touches:** tests/test_evals_suites.py, evals/cases/spec/suite.json, evals/fixtures/spec-house/, docs/features/2026_11_18_skill_evals/spec.md ("Skill backlog")
 
