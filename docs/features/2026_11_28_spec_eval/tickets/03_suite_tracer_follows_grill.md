@@ -1,6 +1,6 @@
 # 03. Suite `spec` tracer: base CLI fixture and case `follows-grill`
 
-**Status:** todo
+**Status:** done
 **Blocked by:** 01
 **Touches:** evals/checks.py (`CHECKS`), tests/test_evals_checks.py, tests/test_evals_suites.py, evals/cases/spec/suite.json, evals/cases/spec/rubric.json, evals/fixtures/spec-grill/
 

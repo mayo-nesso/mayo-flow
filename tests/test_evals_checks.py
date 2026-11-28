@@ -824,6 +824,24 @@ class BranchFinishStatesTest(RepoCase):
             self.assertNotIn(n, checks.FEATURE_START)
 
 
+class SpecExistsTest(RepoCase):
+    def spec_exists(self):
+        return checks.run_checks(self.repo, {}, ["spec_exists"])["spec_exists"]
+
+    def test_non_empty_spec(self):
+        write(self.repo, f"{FOLDER}/spec.md", "# Spec\n")
+        self.assertTrue(self.spec_exists())
+
+    def test_missing_folder_or_spec(self):
+        self.assertFalse(self.spec_exists())
+        write(self.repo, f"{FOLDER}/grill.md", "g\n")
+        self.assertFalse(self.spec_exists())
+
+    def test_empty_spec(self):
+        write(self.repo, f"{FOLDER}/spec.md", "")
+        self.assertFalse(self.spec_exists())
+
+
 class FactChecksTest(RepoCase):
     """Fact checks from a case file, evaluated against the base commit."""
 

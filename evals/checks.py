@@ -42,6 +42,14 @@ def docs_nonempty(repo):
                for n in ("grill.md", "spec.md"))
 
 
+def spec_exists(repo):
+    folder = feature_folder(repo)
+    if folder is None:
+        return False
+    spec = folder / "spec.md"
+    return spec.is_file() and spec.stat().st_size > 0
+
+
 def _spec_commit(repo):
     folder = feature_folder(repo)
     if folder is None:
@@ -966,6 +974,7 @@ CHECKS = {
     "branch_is_feature": lambda repo, trace: branch_is_feature(repo),
     "feature_folder": lambda repo, trace: feature_folder(repo) is not None,
     "docs_nonempty": lambda repo, trace: docs_nonempty(repo),
+    "spec_exists": lambda repo, trace: spec_exists(repo),
     "spec_commit_is_docs": lambda repo, trace: spec_commit_is_docs(repo),
     "no_code_before_spec": lambda repo, trace: no_code_before_spec(repo),
     "tree_clean": lambda repo, trace: tree_clean(repo),
