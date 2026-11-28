@@ -24,6 +24,14 @@ class ParseTraceTest(unittest.TestCase):
         self.assertEqual(t["num_turns"], 11)
         self.assertEqual(len(t["permission_denials"]), 4)
 
+    def test_session_id_comes_from_the_init_event(self):
+        p = ROOT / "tests" / "data" / "trace_session.jsonl"
+        p.write_text('{"type": "system", "subtype": "init", "model": "m", '
+                     '"session_id": "abc-123"}\n'
+                     '{"type": "result", "session_id": "other"}\n')
+        self.addCleanup(p.unlink)
+        self.assertEqual(parse_trace(p)["session_id"], "abc-123")
+
     def test_thinking_tokens_filtered(self):
         t = parse_trace(SAMPLE)
         self.assertTrue(t["events"])

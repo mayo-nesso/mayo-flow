@@ -74,6 +74,7 @@ def parse_trace(path):
     main_results = [e for e in events if e.get("type") == "result"
                     and not e.get("parent_tool_use_id")]
     return {
+        "session_id": init.get("session_id"),
         "model": init.get("model"),
         "claude_version": init.get("claude_code_version"),
         "slash_commands": init.get("slash_commands", []),

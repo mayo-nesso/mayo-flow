@@ -19,6 +19,7 @@ The fixture source is evals/fixtures/<name>/ (an optional setup.sh in it
 builds branches after the initial commit, see prepare_fixture).
 """
 import argparse
+import functools
 import json
 import os
 import shlex
@@ -123,6 +124,9 @@ def check_condition(case, condition):
         raise SystemExit(f"case {case['id']} has two phases: use --condition "
                          f"skill, casual or floor, not {condition} (baseline "
                          f"needs a \"direct\" prompt)")
+    if "resume" in case and condition == "baseline":
+        raise SystemExit(f"case {case['id']} has a resume loop: --condition "
+                         f"baseline has no interview to compare")
     if not two_phase and condition in ("casual", "floor"):
         raise SystemExit(f"--condition {condition} needs a two-phase case "
                          f"(with \"prepare\"); {case['id']} has none")
@@ -149,10 +153,12 @@ def _hook_settings(allow_writes, block_skills):
 
 
 def _claude_cmd(claude_bin, prompt, *, model, budget, plain,
-                allow_writes=(), extra=()):
+                allow_writes=(), extra=(), resume_id=None):
     cmd = [claude_bin, "-p", prompt, "--output-format", "stream-json",
            "--verbose", "--permission-mode", "acceptEdits",
            "--allowed-tools", ALLOWED_TOOLS]
+    if resume_id:
+        cmd += ["--resume", resume_id]
     settings = _hook_settings(allow_writes, block_skills=plain)
     if settings:
         cmd += ["--settings", settings]
@@ -246,11 +252,43 @@ def _both_phases(first, second):
     return total
 
 
+def _all_calls(traces):
+    """The last trace summary with cost, turns, time and tokens summed over
+    all calls of a resume trial."""
+    return functools.reduce(_both_phases, traces)
+
+
 def _parse(trace_path):
     try:
         return parse_trace(trace_path)
     except Exception:  # noqa: BLE001  (empty or cut trace of a failed call)
         return {}
+
+
+def _run_resume(resume, prompt, *, repo, trace_path, claude_bin, call,
+                timeout):
+    """The calls of a resume case: the first call runs `prompt`, each next
+    one resumes the session with the reply. Stops when a file matches
+    `until`, at `max_calls`, or after a failed call.
+    Returns a list of (path, trace summary, error), one per call."""
+    calls = []
+    for n in range(1, resume["max_calls"] + 1):
+        path = trace_path.with_name(f"{trace_path.stem}.call{n}.jsonl")
+        if n == 1:
+            cmd = _claude_cmd(claude_bin, prompt, **call)
+        else:
+            session_id = calls[-1][1].get("session_id")
+            if not session_id:
+                calls[-1] = calls[-1][:2] + (
+                    "no session_id in the trace, cannot resume",)
+                break
+            cmd = _claude_cmd(claude_bin, resume["reply"],
+                              resume_id=session_id, **call)
+        error = _invoke(cmd, repo, path, timeout)
+        calls.append((path, _parse(path), error))
+        if error or any(repo.glob(resume["until"])):
+            break
+    return calls
 
 
 def run_trial(*, name, case, suite, suite_hash, trial, evals_dir, repo_root,
@@ -289,7 +327,7 @@ def run_trial(*, name, case, suite, suite_hash, trial, evals_dir, repo_root,
         task = (f"Earlier session:\n{strip_skill(case['prepare'], skill)}\n\n"
                 f"New session, after the context was cleared:\n{task}")
 
-    error, phase1, first = None, None, {}
+    error, phase1, first, resumed = None, None, {}, []
     with tempfile.TemporaryDirectory() as tmp:
         repo = Path(tmp) / "fixture"
         prepare_fixture(
@@ -323,8 +361,15 @@ def run_trial(*, name, case, suite, suite_hash, trial, evals_dir, repo_root,
                     and "direct" in case else
                     strip_skill(case["prompt"], skill) if plain
                     else case["prompt"])
-            error = _invoke(_claude_cmd(claude_bin, last, **call),
-                            repo, trace_path, timeout)
+            if "resume" in case:
+                resumed = _run_resume(
+                    case["resume"], last, repo=repo, trace_path=trace_path,
+                    claude_bin=claude_bin, call=call, timeout=timeout)
+                trace_path = resumed[-1][0]
+                error = next((e for _, _, e in resumed if e), None)
+            else:
+                error = _invoke(_claude_cmd(claude_bin, last, **call),
+                                repo, trace_path, timeout)
         else:
             trace_path.touch()
         # Past this point the (expensive) claude call is done: never lose it.
@@ -373,6 +418,9 @@ def run_trial(*, name, case, suite, suite_hash, trial, evals_dir, repo_root,
                                   "not run" if phase1 and phase1["error"]
                                   else error)}
         trace = _both_phases(first, trace)
+    if resumed:
+        extra = {"calls": [_phase(t, rel(p), e) for p, t, e in resumed]}
+        trace = _all_calls([t for _, t, _ in resumed])
     skill_dir = Path(repo_root) / skill
     try:
         rec = record.build_record(

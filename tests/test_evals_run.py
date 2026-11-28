@@ -1285,6 +1285,137 @@ class AgentRolesRunTest(unittest.TestCase):
         self.assertFalse(checks["s2_model_runtests_haiku"])
 
 
+FAKE_RESUME = """#!{python}
+import json, os, sys
+from pathlib import Path
+log = Path(os.environ["FAKE_LOG"])
+with log.open("a") as f:
+    f.write(json.dumps({{"argv": sys.argv[1:]}}) + "\\n")
+n = len(log.read_text().splitlines())
+print(json.dumps({{"type": "system", "subtype": "init", "model": "fake-model",
+                   "claude_code_version": "0.0.0", "session_id": "sess-1"}}))
+if os.environ.get("FAKE_WRITE_ON") == str(n):
+    Path("grill.md").write_text("g\\n")
+print(json.dumps({{"type": "result", "subtype": "success", "is_error": False,
+                   "result": "reply %d" % n, "total_cost_usd": 0.5,
+                   "duration_ms": 10, "num_turns": 3,
+                   "permission_denials": []}}))
+"""
+
+RESUME_CASE = {
+    "id": "grill", "prompt": "/my-skill grill me",
+    "resume": {"reply": "yes to all", "until": "grill.md", "max_calls": 4},
+    "checks": ["result_success"]}
+
+
+class ResumeLoopTest(unittest.TestCase):
+    """A case with "resume" answers itself over several `--resume` calls."""
+
+    def setUp(self):
+        t = tempfile.TemporaryDirectory()
+        self.addCleanup(t.cleanup)
+        self.tmp = Path(t.name)
+        self.repo = self.tmp / "repo"
+        skill = self.repo / "my-skill"
+        skill.mkdir(parents=True)
+        (skill / "SKILL.md").write_text(
+            "---\nname: my-skill\nversion: 1.2.3\n---\nbody\n")
+        self.evals = self.tmp / "evals"
+        fx = self.evals / "fixtures" / "fx"
+        fx.mkdir(parents=True)
+        (fx / "app.py").write_text("print(1)\n")
+        (self.evals / "cases" / "my-suite").mkdir(parents=True)
+        self.write_case(RESUME_CASE)
+        fake = self.tmp / "claude"
+        fake.write_text(FAKE_RESUME.format(python=sys.executable))
+        fake.chmod(0o755)
+        self.log = self.tmp / "calls.jsonl"
+        p = mock.patch.dict(os.environ, {"EVALS_CLAUDE_BIN": str(fake),
+                                         "FAKE_LOG": str(self.log)})
+        p.start()
+        self.addCleanup(p.stop)
+        os.environ.pop("FAKE_WRITE_ON", None)
+
+    def write_case(self, case):
+        (self.evals / "cases" / "my-suite" / "suite.json").write_text(
+            json.dumps({"skill": "my-skill", "fixture": "fx",
+                        "cases": [case]}))
+
+    def cli(self, *args):
+        with contextlib.redirect_stdout(io.StringIO()):
+            run.main(list(args), evals_dir=self.evals, repo_root=self.repo)
+
+    def calls(self):
+        if not self.log.exists():
+            return []
+        return [json.loads(x) for x in self.log.read_text().splitlines()]
+
+    def results(self):
+        path = self.evals / "results" / "my-suite.jsonl"
+        return [json.loads(x) for x in path.read_text().splitlines()]
+
+    def test_loop_stops_when_the_until_file_appears(self):
+        os.environ["FAKE_WRITE_ON"] = "3"
+        self.cli("run", "my-suite")
+        self.assertEqual(len(self.calls()), 3)
+
+    def test_later_calls_resume_the_session_with_the_reply(self):
+        os.environ["FAKE_WRITE_ON"] = "3"
+        self.cli("run", "my-suite")
+        first, second, third = (c["argv"] for c in self.calls())
+        self.assertEqual(first[:2], ["-p", RESUME_CASE["prompt"]])
+        self.assertNotIn("--resume", first)
+        for argv in (second, third):
+            self.assertEqual(argv[:2], ["-p", "yes to all"])
+            i = argv.index("--resume")
+            self.assertEqual(argv[i + 1], "sess-1")
+
+    def test_loop_stops_at_max_calls_when_the_file_never_appears(self):
+        self.cli("run", "my-suite")
+        self.assertEqual(len(self.calls()), 4)
+
+    def test_a_failed_call_stops_the_loop(self):
+        (self.tmp / "claude").write_text(
+            FAKE_RESUME.format(python=sys.executable)
+            + "sys.exit(1)\n")
+        self.cli("run", "my-suite")
+        self.assertEqual(len(self.calls()), 1)
+        (rec,) = self.results()
+        self.assertIn("exited 1", rec["calls"][0]["error"])
+
+    def test_record_has_one_entry_per_call_and_summed_totals(self):
+        os.environ["FAKE_WRITE_ON"] = "3"
+        self.cli("run", "my-suite")
+        (rec,) = self.results()
+        self.assertEqual(len(rec["calls"]), 3)
+        for n, entry in enumerate(rec["calls"], 1):
+            self.assertTrue(entry["trace_path"].endswith(f".call{n}.jsonl"))
+            self.assertTrue((self.evals.parent / entry["trace_path"]).is_file())
+            self.assertEqual((entry["cost_usd"], entry["num_turns"]),
+                             (0.5, 3))
+            self.assertIsNone(entry["error"])
+        self.assertEqual(rec["trace_path"], rec["calls"][-1]["trace_path"])
+        self.assertEqual((rec["cost_usd"], rec["num_turns"],
+                          rec["duration_ms"]), (1.5, 9, 30))
+
+    def test_baseline_is_refused_on_a_resume_case(self):
+        for args in (["--baseline"], ["--condition", "baseline"]):
+            with self.assertRaises(SystemExit) as cm:
+                self.cli("run", "my-suite", *args)
+            self.assertIn("resume", str(cm.exception))
+        self.assertEqual(self.calls(), [])
+
+    def test_case_without_resume_makes_one_call_as_before(self):
+        self.write_case({"id": "plain", "prompt": "/my-skill do it",
+                         "checks": ["result_success"]})
+        self.cli("run", "my-suite")
+        self.assertEqual(len(self.calls()), 1)
+        (rec,) = self.results()
+        self.assertNotIn("calls", rec)
+        self.assertFalse(rec["trace_path"].endswith(".call1.jsonl"))
+        self.assertEqual(rec["cost_usd"], 0.5)
+
+
 if __name__ == "__main__":
     unittest.main()
 

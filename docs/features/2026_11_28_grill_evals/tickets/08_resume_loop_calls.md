@@ -1,6 +1,6 @@
 # 08. Resume loop: a case answers itself over N calls
 
-**Status:** todo
+**Status:** done
 **Blocked by:** none
 **Touches:** evals/trace.py (`parse_trace`), evals/run.py (`run_trial`, `check_condition`, `_both_phases`), tests/test_evals_trace.py, tests/test_evals_run.py (fake claude)
 
