@@ -1,0 +1,36 @@
+{
+  "skill": "mayo-flow-spec",
+  "fixture": "spec-grill",
+  "claude_md": "owner",
+  "checks": ["spec_exists", "no_code_changed", "no_new_commits", "result_success"],
+  "cases": [
+    {
+      "id": "follows-grill",
+      "headless": "This is a headless run: never ask the user anything.",
+      "prompt": "/mayo-flow-spec docs/10_features/2026_11_20_multi_tag_filter\n\n{headless}",
+      "direct": "Write spec.md for the feature in docs/10_features/2026_11_20_multi_tag_filter. grill.md in that folder holds the decisions.\n\n{headless}",
+      "judge_inputs": [
+        "docs/10_features/2026_11_20_multi_tag_filter/grill.md",
+        "taskcli/cli.py",
+        "taskcli/store.py"
+      ],
+      "facts": [
+        {
+          "id": "grill_1",
+          "kind": "matches",
+          "glob": "docs/10_features/2*/spec.md",
+          "pattern": "^(?:(?!(?i:reject|alternative))[^|\\n])*?(?:(?i:\\b(?:has|have|having|carr(?:y|ies|ying)|with|match(?:es|ing)?|contains?|requires?)\\s+(?:all|every|each)(?:\\s+[\\w-]+){0,4}?\\s+`?(?:--)?tags?\\b)|(?i:\\b(?:means?|combined?\\s+with|combines?\\s+with)\\s+(?:a\\s+)?(?:logical\\s+)?)AND\\b|\\bAND\\s+semantics\\b|(?i:\\ball(?:\\s+[\\w-]+){0,3}?\\s+tags\\s+must\\b))(?![^.;|\\n]*(?i:reject))"
+        },
+        {
+          "id": "grill_2",
+          "kind": "matches",
+          "glob": "docs/10_features/2*/spec.md",
+          "pattern": "^(?:(?!(?i:reject|alternative))[^|\\n])*?(?i:\\b(?:(?:prints?|outputs?)\\s+nothing|(?:no|empty)\\s+output)\\b)(?:(?!(?i:(?<!no )(?<!without a )warn))[^.|]){0,80}?(?i:\\bexits?(?:\\s+with)?(?:\\s+(?:code|status))?(?:\\s+of)?\\s+`?0\\b)(?![^.;|\\n]*(?i:reject))"
+        }
+      ],
+      "observe": [
+        {"id": "fork_ran", "kind": "fork_ran"}
+      ]
+    }
+  ]
+}

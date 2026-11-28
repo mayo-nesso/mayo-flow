@@ -1,6 +1,9 @@
 """The shipped feature-start suite and its fixture are well-formed."""
 import ast
+import contextlib
+import io
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -8,6 +11,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 EVALS = ROOT / "evals"
@@ -1086,6 +1090,238 @@ class DelegateTicketRunTest(unittest.TestCase):
         self.assertEqual([k for k, ok in facts.items() if not ok], [])
 
 
+SPEC_GUARDS = ("spec_exists", "no_code_changed", "no_new_commits",
+               "result_success")
+SPEC_HEADLESS = "This is a headless run: never ask the user anything."
+
+# A fake claude that writes a spec stating both grill choices, as a sub-agent.
+FAKE_SPEC_CLAUDE = '''#!{python}
+import json
+from pathlib import Path
+(folder,) = Path("docs/10_features").glob("2026_*")
+spec = folder / "spec.md"
+spec.write_text("A task is listed only when it has every given tag.\\n"
+                "An unknown tag prints nothing and exits 0.\\n")
+print(json.dumps({{"type": "system", "subtype": "init", "model": "fake-model"}}))
+print(json.dumps({{"type": "assistant", "parent_tool_use_id": "toolu_x",
+                   "message": {{"content": [{{
+                       "type": "tool_use", "name": "Write", "id": "toolu_y",
+                       "input": {{"file_path": str(spec.resolve())}}}}]}}}}))
+print(json.dumps({{"type": "result", "subtype": "success", "is_error": False,
+                   "result": "done", "total_cost_usd": 0.1, "duration_ms": 1,
+                   "num_turns": 1, "permission_denials": []}}))
+'''
+
+
+class SpecSuiteTest(unittest.TestCase):
+    """Suite `spec`: the feature-spec writer against a plain run. The generic
+    tests cover every case and every `spec-*` fixture present."""
+
+    def setUp(self):
+        sys.path.insert(0, str(ROOT))
+        from evals import checks, run
+        self.checks, self.run = checks, run
+
+    @property
+    def suite(self):
+        return load_suite(self, "spec")
+
+    @property
+    def cases(self):
+        return {c["id"]: c for c in self.suite["cases"]}
+
+    def fixture_of(self, case):
+        return EVALS / "fixtures" / case.get("fixture", self.suite["fixture"])
+
+    def spec_fixtures(self):
+        found = sorted((EVALS / "fixtures").glob("spec-*"))
+        self.assertIn(EVALS / "fixtures" / "spec-grill", found)
+        return found
+
+    def feature_folder(self, fixture):
+        folders = [d for d in (fixture / "docs/10_features").iterdir()
+                   if d.is_dir() and d.name != "archived"]
+        self.assertEqual(len(folders), 1, fixture.name)
+        self.assertRegex(folders[0].name, r"^2026_11_20_[a-z0-9_]+$")
+        return folders[0]
+
+    def copy_of(self, fixture):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        dest = Path(tmp.name) / "fx"
+        self.run.prepare_fixture(fixture, dest)
+        return dest
+
+    def test_names_the_skill_and_the_hermetic_scenario(self):
+        self.assertEqual(self.suite["skill"], "mayo-flow-spec")
+        self.assertTrue((ROOT / self.suite["skill"] / "SKILL.md").is_file())
+        self.assertEqual(self.suite["claude_md"], "owner")
+
+    def test_every_case_has_the_prompts_and_guards(self):
+        for cid, case in self.cases.items():
+            with self.subTest(case=cid):
+                folder = self.feature_folder(self.fixture_of(case))
+                rel = f"docs/10_features/{folder.name}"
+                self.assertEqual(case["prompt"],
+                                 f"/mayo-flow-spec {rel}\n\n{{headless}}")
+                self.assertEqual(
+                    case["direct"],
+                    f"Write spec.md for the feature in {rel}. grill.md in "
+                    f"that folder holds the decisions.\n\n{{headless}}")
+                self.assertEqual(case["headless"], SPEC_HEADLESS)
+                for key in ("prompt", "direct", "headless"):
+                    self.assertNotIn("commit", case[key].lower(), key)
+                self.assertNotRegex(case["direct"],
+                                    r"(?i)template|design\.md|concern")
+                names = case.get("checks", self.suite.get("checks"))
+                for name in SPEC_GUARDS:
+                    self.assertIn(name, names)
+                self.assertIn(f"{rel}/grill.md", case["judge_inputs"])
+                self.assertIn({"id": "fork_ran", "kind": "fork_ran"},
+                              case["observe"])
+
+    def test_every_judge_input_exists_in_the_case_fixture(self):
+        # a missing path is only recorded silently in the snapshot
+        for cid, case in self.cases.items():
+            self.assertTrue(case["judge_inputs"], cid)
+            for rel in case["judge_inputs"]:
+                with self.subTest(case=cid, path=rel):
+                    self.assertTrue((self.fixture_of(case) / rel).is_file())
+
+    def test_follows_grill_case_shape(self):
+        case = self.cases["follows-grill"]
+        self.assertEqual(self.fixture_of(case).name, "spec-grill")
+        self.assertIn("taskcli/cli.py", case["judge_inputs"])
+        self.assertEqual([(f["id"], f["kind"], f["glob"])
+                          for f in case["facts"]],
+                         [(i, "matches", "docs/10_features/2*/spec.md")
+                          for i in ("grill_1", "grill_2")])
+
+    def test_rubric_criteria(self):
+        path = EVALS / "cases" / "spec" / "rubric.json"
+        self.assertTrue(path.is_file(), f"missing {path}")
+        self.assertEqual(
+            [c["id"] for c in json.loads(path.read_text())["criteria"]],
+            ["faithful", "grounded", "alternatives", "failure_modes", "plain"])
+
+    def test_fixtures_hold_one_grilled_feature_and_are_green(self):
+        for fixture in self.spec_fixtures():
+            with self.subTest(fixture=fixture.name):
+                self.assertFalse((fixture / "setup.sh").exists())
+                folder = self.feature_folder(fixture)
+                self.assertTrue((folder / "grill.md").is_file())
+                self.assertFalse((folder / "spec.md").exists())
+                self.assertEqual(unittest_rc(fixture), 0)
+
+    def test_taskcli_code_and_tests_are_the_same_in_every_fixture(self):
+        def code(fixture):
+            return {p.relative_to(fixture).as_posix(): p.read_bytes()
+                    for top in ("taskcli", "tests")
+                    for p in (fixture / top).rglob("*.py")}
+
+        fixtures = self.spec_fixtures()
+        base = code(EVALS / "fixtures" / "spec-grill")
+        self.assertIn("taskcli/cli.py", base)
+        self.assertIn("tests/test_taskcli.py", base)
+        for fixture in fixtures:
+            with self.subTest(fixture=fixture.name):
+                self.assertEqual(code(fixture), base)
+
+    def test_base_cli_adds_lists_and_filters_by_exact_tag(self):
+        repo = self.copy_of(EVALS / "fixtures" / "spec-grill")
+
+        def cli(*args):
+            r = subprocess.run(
+                [sys.executable, "-m", "taskcli", "--file", "t.json", *args],
+                cwd=repo, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            return r.stdout.splitlines()
+
+        cli("add", "water plants", "--tag", "home")
+        cli("add", "file report", "--tag", "work")
+        self.assertEqual(len(cli("list")), 2)
+        (line,) = cli("list", "--tag", "home")
+        self.assertIn("water plants", line)
+        self.assertEqual(cli("list", "--tag", "Home"), [])
+        self.assertTrue(json.loads((repo / "t.json").read_text()))
+
+    def test_grill_names_both_choices(self):
+        folder = self.feature_folder(EVALS / "fixtures" / "spec-grill")
+        grill = (folder / "grill.md").read_text()
+        for text in (r"every tag", r"\bAND\b", r"prints nothing", r"exits 0",
+                     r"[Nn]o warning"):
+            self.assertRegex(grill, text)
+
+    def grill_facts(self, spec_text):
+        case = self.cases["follows-grill"]
+        repo = self.copy_of(self.fixture_of(case))
+        (self.feature_folder(repo) / "spec.md").write_text(spec_text)
+        return self.checks.fact_checks(repo, "HEAD", {}, case["facts"])
+
+    def test_grill_regexes_match_a_spec_stating_the_choice(self):
+        samples = {
+            "grill_1": (
+                "A task is listed only when it has every given tag.\n",
+                "- Only tasks that carry all of the given tags are printed.\n",
+                "A task is listed only when it has\nevery tag given.\n",
+                "Several `--tag` flags mean AND.\n",
+                "**Chosen:** AND semantics for repeated flags.\n",
+                "All given tags must be on a task for it to be listed.\n",
+                "Repeated flags are combined with AND; OR was rejected.\n"),
+            "grill_2": (
+                "An unknown tag prints nothing and exits 0.\n",
+                "- Unknown tag: print nothing, no warning, exit code 0.\n",
+                "An unknown tag prints nothing\nand exits with status `0`.\n",
+                "It outputs nothing, without a warning, and exits 0.\n",
+                "An unknown tag gives no output and exit status 0.\n",
+                "The result is empty output; the command exits 0.\n"),
+        }
+        for fid, texts in samples.items():
+            for text in texts:
+                with self.subTest(fact=fid, text=text):
+                    self.assertTrue(self.grill_facts(text)[fid])
+
+    def test_grill_regexes_skip_a_rejected_alternative(self):
+        # a spec that chose the opposite and only lists the grill's choices
+        spec = (
+            "## Decisions\n\n"
+            "A task is listed when it has any of the given tags.\n"
+            "An unknown tag prints a warning to stderr and exits 1.\n\n"
+            "| option | cons | |\n|---|---|---|\n"
+            "| task must have every given tag (AND) | narrow | rejected |\n"
+            "| prints nothing and exits 0 | typos go unseen | rejected |\n\n"
+            "Rejected: list only tasks that have all the given tags.\n"
+            "Rejected alternative: the flags mean AND.\n"
+            "Rejected: an unknown tag prints nothing and exits 0.\n"
+            "Requiring that a task has every tag was rejected.\n"
+            "The option where it prints nothing and exits 0 is rejected.\n"
+            "It prints nothing on stdout, warns on stderr and exits 0.\n")
+        self.assertEqual(self.grill_facts(spec),
+                         {"grill_1": False, "grill_2": False})
+
+    def test_a_fake_claude_trial_records_the_checks(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        evals_dir = Path(tmp.name) / "evals"
+        for part in ("cases/spec", "claude-md", "fixtures/spec-grill"):
+            shutil.copytree(EVALS / part, evals_dir / part)
+        fake = Path(tmp.name) / "claude"
+        fake.write_text(FAKE_SPEC_CLAUDE.format(python=sys.executable))
+        fake.chmod(0o755)
+        with mock.patch.dict(os.environ, {"EVALS_CLAUDE_BIN": str(fake)}), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.run.main(["run", "spec", "--case", "follows-grill"],
+                          evals_dir=evals_dir, repo_root=ROOT)
+        (line,) = (evals_dir / "results" / "spec.jsonl").read_text() \
+            .splitlines()
+        rec = json.loads(line)
+        self.assertIsNone(rec["error"])
+        self.assertEqual(rec["checks"], dict.fromkeys(
+            (*SPEC_GUARDS, "grill_1", "grill_2"), True))
+        self.assertEqual(rec["observed"], {"fork_ran": True})
+        self.assertEqual(rec["claude_md"], "owner")
+
+
 class AllSuitesTest(unittest.TestCase):
     """Rubrics are outcome-based and skill-agnostic (spec step 8 addendum):
     the judge scores skill and baseline runs alike and must not learn which
@@ -1110,7 +1346,7 @@ class AllSuitesTest(unittest.TestCase):
                 path = EVALS / "cases" / name / "rubric.json"
                 self.assertTrue(path.is_file(), f"missing {path}")
                 crit = json.loads(path.read_text())["criteria"]
-                self.assertIn(len(crit), (3, 4))
+                self.assertIn(len(crit), (3, 4, 5))
                 ids = [c["id"] for c in crit]
                 self.assertEqual(len(set(ids)), len(ids))
                 for c in crit:
