@@ -265,17 +265,44 @@ def _parse(trace_path):
         return {}
 
 
+def _resume_trace(traces):
+    """The summed trace of a resume trial (see `_all_calls`), with the events
+    of every call and `replies`: one reply per call, in order."""
+    total = _all_calls(traces)
+    total["events"] = [e for t in traces for e in t.get("events", [])]
+    total["replies"] = [t.get("result_text") or "" for t in traces]
+    return total
+
+
+def _reply_text(replies):
+    """Every reply, each under a `--- reply N ---` line."""
+    return "\n".join(f"--- reply {n} ---\n{r}"
+                     for n, r in enumerate(replies, 1))
+
+
 def _run_resume(resume, prompt, *, repo, trace_path, claude_bin, call,
                 timeout):
     """The calls of a resume case: the first call runs `prompt`, each next
     one resumes the session with the reply. Stops when a file matches
-    `until`, at `max_calls`, or after a failed call.
+    `until`, at `max_calls`, after a failed call, or when the budget or the
+    time of the trial is used up. Each call gets the budget and the time
+    that are left.
     Returns a list of (path, trace summary, error), one per call."""
     calls = []
+    budget = float(call["budget"]) if call.get("budget") else None
+    deadline = time.monotonic() + timeout
+    spent = 0.0
     for n in range(1, resume["max_calls"] + 1):
         path = trace_path.with_name(f"{trace_path.stem}.call{n}.jsonl")
+        time_left = deadline - time.monotonic()
+        if n > 1 and (budget is not None and budget - spent <= 0
+                      or time_left <= 0):
+            break
+        call_args = dict(call)
+        if budget is not None:
+            call_args["budget"] = f"{budget - spent:g}"
         if n == 1:
-            cmd = _claude_cmd(claude_bin, prompt, **call)
+            cmd = _claude_cmd(claude_bin, prompt, **call_args)
         else:
             session_id = calls[-1][1].get("session_id")
             if not session_id:
@@ -283,9 +310,11 @@ def _run_resume(resume, prompt, *, repo, trace_path, claude_bin, call,
                     "no session_id in the trace, cannot resume",)
                 break
             cmd = _claude_cmd(claude_bin, resume["reply"],
-                              resume_id=session_id, **call)
-        error = _invoke(cmd, repo, path, timeout)
-        calls.append((path, _parse(path), error))
+                              resume_id=session_id, **call_args)
+        error = _invoke(cmd, repo, path, time_left)
+        summary = _parse(path)
+        spent += summary.get("cost_usd") or 0
+        calls.append((path, summary, error))
         if error or any(repo.glob(resume["until"])):
             break
     return calls
@@ -376,6 +405,8 @@ def run_trial(*, name, case, suite, suite_hash, trial, evals_dir, repo_root,
         trace, checks, check_error, observed = {}, {}, None, {}
         try:
             trace = parse_trace(trace_path)
+            if resumed:  # facts see every call, not only the last
+                trace = _resume_trace([t for _, t, _ in resumed])
             for key in CASE_TRACE_KEYS:  # read by the delegate checks
                 if key in case:
                     trace[key] = case[key]
@@ -387,10 +418,11 @@ def run_trial(*, name, case, suite, suite_hash, trial, evals_dir, repo_root,
         try:
             snapshot.write_snapshot(
                 snapshot.snapshot_path(trace_path),
-                snapshot.take_snapshot(repo, base, prompt=task,
-                                       result_text=trace.get("result_text"),
-                                       inputs=case.get("judge_inputs"),
-                                       planted=planted))
+                snapshot.take_snapshot(
+                    repo, base, prompt=task,
+                    result_text=_reply_text(trace.get("replies", [])) if resumed
+                    else trace.get("result_text"),
+                    inputs=case.get("judge_inputs"), planted=planted))
         except Exception as e:  # noqa: BLE001
             error = _join(error, f"snapshot failed: {e!r}")
         if check_error is None:
@@ -420,7 +452,7 @@ def run_trial(*, name, case, suite, suite_hash, trial, evals_dir, repo_root,
         trace = _both_phases(first, trace)
     if resumed:
         extra = {"calls": [_phase(t, rel(p), e) for p, t, e in resumed]}
-        trace = _all_calls([t for _, t, _ in resumed])
+        trace = _resume_trace([t for _, t, _ in resumed])
     skill_dir = Path(repo_root) / skill
     try:
         rec = record.build_record(

@@ -1296,8 +1296,12 @@ print(json.dumps({{"type": "system", "subtype": "init", "model": "fake-model",
                    "claude_code_version": "0.0.0", "session_id": "sess-1"}}))
 if os.environ.get("FAKE_WRITE_ON") == str(n):
     Path("grill.md").write_text("g\\n")
+if os.environ.get("FAKE_FORK_ON") == str(n):
+    print(json.dumps({{"type": "assistant", "parent_tool_use_id":
+                       "forked-command-my-skill", "message": {{"content": []}}}}))
+q = "Q1 " if os.environ.get("FAKE_Q") else ""
 print(json.dumps({{"type": "result", "subtype": "success", "is_error": False,
-                   "result": "reply %d" % n, "total_cost_usd": 0.5,
+                   "result": "%sreply %d" % (q, n), "total_cost_usd": 0.5,
                    "duration_ms": 10, "num_turns": 3,
                    "permission_denials": []}}))
 """
@@ -1334,12 +1338,17 @@ class ResumeLoopTest(unittest.TestCase):
                                          "FAKE_LOG": str(self.log)})
         p.start()
         self.addCleanup(p.stop)
-        os.environ.pop("FAKE_WRITE_ON", None)
+        for var in ("FAKE_WRITE_ON", "FAKE_FORK_ON", "FAKE_Q"):
+            os.environ.pop(var, None)
 
     def write_case(self, case):
         (self.evals / "cases" / "my-suite" / "suite.json").write_text(
             json.dumps({"skill": "my-skill", "fixture": "fx",
                         "cases": [case]}))
+
+    def snapshot_of(self, rec):
+        path = snapshot.snapshot_path(self.evals.parent / rec["trace_path"])
+        return json.loads(path.read_text())
 
     def cli(self, *args):
         with contextlib.redirect_stdout(io.StringIO()):
@@ -1414,6 +1423,69 @@ class ResumeLoopTest(unittest.TestCase):
         self.assertNotIn("calls", rec)
         self.assertFalse(rec["trace_path"].endswith(".call1.jsonl"))
         self.assertEqual(rec["cost_usd"], 0.5)
+
+    def test_a_fact_sees_the_events_of_an_earlier_call(self):
+        os.environ["FAKE_WRITE_ON"] = "3"
+        os.environ["FAKE_FORK_ON"] = "1"
+        self.write_case(dict(RESUME_CASE, facts=[
+            {"id": "forked", "kind": "forked_skill", "skill": "my-skill"}]))
+        self.cli("run", "my-suite")
+        (rec,) = self.results()
+        self.assertEqual(len(rec["calls"]), 3)
+        self.assertIs(rec["checks"]["forked"], True)
+
+    def test_replies_hold_one_reply_per_call_in_order(self):
+        os.environ["FAKE_WRITE_ON"] = "3"
+        os.environ["FAKE_Q"] = "1"
+        self.write_case(dict(RESUME_CASE, facts=[
+            {"id": "rounds", "kind": "rounds"},
+            {"id": "recommends", "kind": "each_question_recommends"}]))
+        self.cli("run", "my-suite")
+        (rec,) = self.results()
+        self.assertEqual(rec["checks"]["rounds"], 3)
+        # Q1 items in the replies carry no "recommend": one per call.
+        self.assertIs(rec["checks"]["recommends"], False)
+
+    def test_snapshot_result_text_is_every_reply_in_order(self):
+        os.environ["FAKE_WRITE_ON"] = "3"
+        self.cli("run", "my-suite")
+        (rec,) = self.results()
+        self.assertEqual(
+            self.snapshot_of(rec)["result_text"],
+            "--- reply 1 ---\nreply 1\n--- reply 2 ---\nreply 2\n"
+            "--- reply 3 ---\nreply 3")
+
+    def test_each_call_gets_the_budget_left(self):
+        self.cli("run", "my-suite", "--max-budget-usd", "1.25")
+        budgets = []
+        for c in self.calls():
+            argv = c["argv"]
+            budgets.append(argv[argv.index("--max-budget-usd") + 1])
+        # 0.5 is spent per call: the loop stops once no budget is left.
+        self.assertEqual(budgets, ["1.25", "0.75", "0.25"])
+
+    def test_each_call_gets_the_time_left_and_the_loop_stops_at_zero(self):
+        skew, timeouts = [0.0], []
+        real_invoke, real_clock = run._invoke, time.monotonic
+
+        def invoke(cmd, repo, trace_path, timeout):
+            timeouts.append(timeout)
+            skew[0] += 400  # the call "took" 400 s
+            return real_invoke(cmd, repo, trace_path, timeout)
+
+        with mock.patch.object(run, "_invoke", invoke), mock.patch(
+                "time.monotonic", lambda: real_clock() + skew[0]):
+            self.cli("run", "my-suite", "--timeout", "1000")
+        self.assertEqual(len(timeouts), 3)
+        for got, want in zip(timeouts, (1000, 600, 200)):
+            self.assertAlmostEqual(got, want, delta=5)
+
+    def test_case_without_resume_keeps_its_snapshot_result_text(self):
+        self.write_case({"id": "plain", "prompt": "/my-skill do it",
+                         "checks": ["result_success"]})
+        self.cli("run", "my-suite")
+        (rec,) = self.results()
+        self.assertEqual(self.snapshot_of(rec)["result_text"], "reply 1")
 
 
 if __name__ == "__main__":

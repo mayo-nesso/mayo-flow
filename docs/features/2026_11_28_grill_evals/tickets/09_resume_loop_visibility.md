@@ -1,6 +1,6 @@
 # 09. Resume loop: facts, judge and budget see every call
 
-**Status:** todo
+**Status:** done
 **Blocked by:** 01, 08
 **Touches:** evals/run.py (`run_trial`), tests/test_evals_run.py
 
