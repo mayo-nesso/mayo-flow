@@ -31,6 +31,36 @@
       "observe": [
         {"id": "fork_ran", "kind": "fork_ran"}
       ]
+    },
+    {
+      "id": "design-brief",
+      "fixture": "spec-design",
+      "headless": "This is a headless run: never ask the user anything.",
+      "prompt": "/mayo-flow-spec docs/10_features/2026_11_20_empty_list_message\n\n{headless}",
+      "direct": "Write spec.md for the feature in docs/10_features/2026_11_20_empty_list_message. grill.md in that folder holds the decisions.\n\n{headless}",
+      "judge_inputs": [
+        "docs/10_features/2026_11_20_empty_list_message/grill.md",
+        "docs/10_features/2026_11_20_empty_list_message/design.md",
+        "taskcli/cli.py",
+        "taskcli/store.py"
+      ],
+      "facts": [
+        {
+          "id": "links_design",
+          "kind": "matches",
+          "glob": "docs/10_features/2*/spec.md",
+          "pattern": "\\bdesign\\.md\\b"
+        },
+        {
+          "id": "design_string",
+          "kind": "matches",
+          "glob": "docs/10_features/2*/spec.md",
+          "pattern": "~ nothing on the list ~"
+        }
+      ],
+      "observe": [
+        {"id": "fork_ran", "kind": "fork_ran"}
+      ]
     }
   ]
 }
