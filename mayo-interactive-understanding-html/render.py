@@ -16,7 +16,8 @@ never boilerplate.
 Usage:
     python render.py spec.json [-o output.html]
 
-If -o is omitted, writes to ~/sDeveloper/Docs/YYYY-MM-DD-<slug>.html.
+If -o is omitted, writes YYYY-MM-DD-<slug>.html to ~/sDeveloper/Docs if it
+exists, else ~/Documents, else the current folder.
 
 Spec format (JSON):
 {
@@ -1097,6 +1098,14 @@ def esc(text: str) -> str:
     )
 
 
+def default_dir(home, cwd):
+    """The first of ~/sDeveloper/Docs and ~/Documents that exists, else cwd."""
+    for folder in (home / "sDeveloper" / "Docs", home / "Documents"):
+        if folder.is_dir():
+            return folder
+    return cwd
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("spec", type=Path, help="path to the JSON content spec")
@@ -1115,7 +1124,7 @@ def main():
     else:
         date_prefix = datetime.date.today().strftime("%Y-%m-%d")
         slug = spec.get("slug") or slugify(spec["title"])
-        out_path = Path.home() / "sDeveloper" / "Docs" / f"{date_prefix}-{slug}.html"
+        out_path = default_dir(Path.home(), Path.cwd()) / f"{date_prefix}-{slug}.html"
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(out_html, encoding="utf-8")
