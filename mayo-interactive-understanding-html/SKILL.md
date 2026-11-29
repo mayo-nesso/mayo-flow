@@ -1,7 +1,7 @@
 ---
 name: mayo-interactive-understanding-html
 description: Create a rich, self-contained, dark-mode interactive HTML page that teaches the user to understand whatever they just asked about — a problem, a piece of code, a feature, a bug, a concept, a design decision, or a code change already investigated by the explain-diff-html skill. Content sections unlock in order, each gated by a 3-question quiz. Use when the user wants to genuinely understand and retain something, not just get an explanation in chat.
-version: 1.4.4
+version: 1.4.5
 ---
 
 # Mayo Interactive Understanding HTML
@@ -36,7 +36,7 @@ Write the page in **English by default**. Switch to another language only when t
    Run `python render.py --help` for the exact JSON schema if you haven't used it recently. It handles all CSS, JavaScript, gating logic, progress bar, TOC, and quiz rendering — you only write content and quiz questions. Keep `render.py` in place (`~/.claude/skills/mayo-interactive-understanding-html/render.py`) so every invocation finds it.
 6. **Read the script's stderr output.** It warns when a quiz's correct option is suspiciously longer than its distractors (see Quiz quality rules below). Rewrite the spec and re-run until there are no warnings — do not hand off a page with unresolved warnings.
 7. Validate before handing off: confirm the file exists, is a complete HTML document, has no external asset dependencies, and that clicking through a section's quiz actually unlocks the next one. Open it in a browser if practical.
-8. Unless the user says otherwise, save to `~/sDeveloper/Docs/YYYY-MM-DD-<short-descriptive-name>.html` (this is `render.py`'s default output path — no `-o` flag needed unless the user wants a different location).
+8. Unless the user says otherwise, save `YYYY-MM-DD-<short-descriptive-name>.html` to `~/sDeveloper/Docs` if it exists, else `~/Documents`, else the current folder (this is `render.py`'s default — no `-o` flag needed unless the user wants a different location).
 
 ## Page shape
 

@@ -47,7 +47,7 @@ Use post-read only when the user asks for it, or says the PR is already merged o
    - **Diagrams** (right after the Glossary, no quiz): the real file paths and status, the runtime order, and the changed types with members. Hand this to `mayo-interactive-diagramer` to render the 3 tabs (File explorer, Sequence, UML classes).
    - One or more narrative sections walking the actual code change, ordered by execution or dependency flow. Each section must be self-contained enough to carry its own 3-question quiz — a reader who understood only that section should be able to pass it. File and line references are good supporting detail inside the prose, but the section boundaries themselves come from concepts, not files.
    - A closing section (no quiz) covering trade-offs and edge cases, ending in a reusable mental rule.
-5. Hand off to `mayo-interactive-understanding-html` and follow its workflow from its own step 5 onward — its `render.py`, the quiz-balance stderr warnings, validation, and default save path (`~/sDeveloper/Docs/YYYY-MM-DD-<slug>.html`). Do not hand-write HTML or use a separate renderer for a diff/PR/branch target; the two skills share one rendering engine.
+5. Hand off to `mayo-interactive-understanding-html` and follow its workflow from its own step 5 onward — its `render.py`, the quiz-balance stderr warnings, validation, and default save path (`YYYY-MM-DD-<slug>.html` in `~/sDeveloper/Docs` if it exists, else `~/Documents`, else the current folder). Do not hand-write HTML or use a separate renderer for a diff/PR/branch target; the two skills share one rendering engine.
 
 ## Code excerpts
 

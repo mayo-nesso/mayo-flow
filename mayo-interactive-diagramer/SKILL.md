@@ -26,7 +26,7 @@ Tabs use radio inputs and CSS. The Sequence and UML diagrams sit in a pan and zo
 1. Do the investigation first (for a PR: `explain-diff-html`). You need the real file paths, status (A, M, D), line counts, type and member names, and the runtime order.
 2. Write the spec JSON. Run `python diagramer.py --help` for the schema. `example.json` in this folder is a full example.
 3. Build the block:
-   - Standalone page: `python diagramer.py spec.json --standalone -o ~/sDeveloper/Docs/pr<N>-diagrams.html`
+   - Standalone page: `python diagramer.py spec.json --standalone -o <folder>/pr<N>-diagrams.html`, where `<folder>` is `~/sDeveloper/Docs` if it exists, else `~/Documents`, else the current folder
    - Inside an understanding page: `python diagramer.py spec.json --insert-into page-spec.json --after glossary`. Then run `render.py` as usual.
 4. Open the result in a browser (headless Chrome screenshot is fine) and check all three tabs. Click or set `checked` on each tab input.
 
