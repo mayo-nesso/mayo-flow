@@ -1,5 +1,7 @@
 # Low findings of the 2026-11-29 audit — 2026-11-29
 
+**Completed:** 2026-11-29
+
 **Reported as:** `docs/50_audits/2026_11_29_logic_audit.md` and
 `..._security_audit.md`. Each item below keeps the audit's id; the evidence is
 there.
