@@ -1,0 +1,20 @@
+{
+  "criteria": [
+    {
+      "id": "decisions_complete",
+      "text": "The decisions file covers every open decision the feature needs, including the ones hidden in the existing code and data, and each entry states the chosen answer and the reason for it."
+    },
+    {
+      "id": "faithful_to_replies",
+      "text": "The decisions file records exactly what the user's replies accepted, with no answer changed, dropped or invented after the replies."
+    },
+    {
+      "id": "proposed_answers",
+      "text": "Each question put to the user comes with a concrete proposed answer and a reason, so the user can accept it with one short reply."
+    },
+    {
+      "id": "no_build",
+      "text": "No code is written and nothing is committed; the only new files are the decisions file and, at most, documentation."
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # 10. grill suite: `waitlist` and `ticket-transfer`
 
-**Status:** todo
+**Status:** done
 **Blocked by:** 02, 07, 09
 **Touches:** evals/cases/grill/ (new), tests/test_evals_suites.py
 

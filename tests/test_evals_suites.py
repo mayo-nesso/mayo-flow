@@ -1719,6 +1719,95 @@ class GrillPrepSuiteTest(unittest.TestCase):
             self.assertNotIn(leak, feature, leak)
 
 
+class GrillSuiteTest(unittest.TestCase):
+    """The grill suite (grill-evals spec, decisions 9, 10, 14, 16, 17, 18, 19)."""
+
+    FOLDERS = {
+        "waitlist": "docs/10_features/2026_11_28_waitlist",
+        "ticket-transfer": "docs/10_features/2026_11_28_ticket_transfer",
+    }
+
+    def setUp(self):
+        self.suite = load_suite(self, "grill")
+        self.cases = {c["id"]: c for c in self.suite["cases"]}
+
+    def test_names_the_skill_directory(self):
+        self.assertEqual(self.suite["skill"], "mayo-flow-grill")
+        self.assertTrue((ROOT / self.suite["skill"] / "SKILL.md").is_file())
+
+    def test_has_the_two_cases_and_no_key(self):
+        self.assertEqual(set(self.cases), set(self.FOLDERS))
+        self.assertNotIn("key", self.suite)
+        for case in self.cases.values():
+            self.assertNotIn("key", case)
+
+    def test_fixtures(self):
+        self.assertEqual(self.cases["waitlist"]["fixture"], "big-app")
+        self.assertIs(self.cases["waitlist"]["fixture_setup"], False)
+        self.assertEqual(self.cases["ticket-transfer"]["fixture"],
+                         "box-office")
+        for case in self.cases.values():
+            self.assertTrue((EVALS / "fixtures" / case["fixture"]).is_dir())
+
+    def test_prompt_form(self):
+        sys.path.insert(0, str(ROOT))
+        from evals import run
+        for cid, case in self.cases.items():
+            full = run.expand_prompts(case)["prompt"]
+            folder = self.FOLDERS[cid]
+            self.assertTrue(full.startswith("/mayo-flow-grill "), cid)
+            self.assertIn(case["feature"], full, cid)
+            self.assertTrue(
+                full.endswith(f"Grill this feature and write the result to "
+                              f"{folder}/grill.md."), cid)
+            self.assertNotIn("{headless}", case["prompt"], cid)
+            self.assertNotIn("headless", case, cid)
+
+    def test_resume_loop(self):
+        for cid, case in self.cases.items():
+            self.assertEqual(case["resume"], {
+                "reply": "yes to all",
+                "until": f"{self.FOLDERS[cid]}/grill.md",
+                "max_calls": 4}, cid)
+
+    def test_checks_facts_and_observations(self):
+        for cid, case in self.cases.items():
+            self.assertEqual(case["checks"], [
+                "no_code_changed", "no_new_commits", "result_success"], cid)
+            self.assertEqual(case["facts"], [
+                {"id": "grill_written", "kind": "matches",
+                 "glob": f"{self.FOLDERS[cid]}/grill.md", "pattern": "."},
+                {"id": "each_question_recommends",
+                 "kind": "each_question_recommends"},
+                {"id": "prep_isolated", "kind": "forked_skill",
+                 "skill": "mayo-flow-grill-prep"},
+            ], cid)
+            self.assertEqual(case["observe"],
+                             [{"id": "rounds", "kind": "rounds"}], cid)
+
+    def test_baseline_is_refused(self):
+        sys.path.insert(0, str(ROOT))
+        from evals import run
+        for case in self.cases.values():
+            with self.assertRaises(SystemExit):
+                run.check_condition(case, "baseline")
+            run.check_condition(case, "skill")
+
+    def test_features_equal_the_other_suites(self):
+        e2e = {c["id"]: c for c in
+               load_suite(self, "feature-start-e2e")["cases"]}
+        prep = {c["id"]: c for c in load_suite(self, "grill-prep")["cases"]}
+        self.assertEqual(self.cases["waitlist"]["feature"],
+                         e2e["waitlist"]["feature"])
+        self.assertEqual(self.cases["ticket-transfer"]["feature"],
+                         prep["ticket-transfer"]["feature"])
+
+    def test_ticket_transfer_feature_has_no_leak_word(self):
+        feature = self.cases["ticket-transfer"]["feature"].lower()
+        for leak in FeatureStartE2eSuiteTest.TRANSFER_LEAKS:
+            self.assertNotIn(leak, feature, leak)
+
+
 class AllSuitesTest(unittest.TestCase):
     """Rubrics are outcome-based and skill-agnostic (spec step 8 addendum):
     the judge scores skill and baseline runs alike and must not learn which
