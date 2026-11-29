@@ -12,19 +12,24 @@ import os
 import tempfile
 from pathlib import Path
 
-from evals.checks import CHECKS, TRACE_CHECKS
+from evals.checks import CHECKS, FEATURE_START, TRACE_CHECKS
 from evals.trace import parse_trace
 
 
 def _expected(case, suite):
-    """The check names a stored row of this case should hold."""
-    names = case.get("checks", suite.get("checks"))
-    return {*names, *(f["id"] for f in case.get("facts", []))}
+    """The check names a stored row of this case should hold, apart from the
+    per-test `hidden:` keys of a hidden_tests fact."""
+    names = case.get("checks", suite.get("checks")) or FEATURE_START
+    return {*names, *(f["id"] for f in case.get("facts", [])
+                      if f.get("kind") != "hidden_tests")}
 
 
 def _recomputed(row, case, suite, evals_dir):
     """(new checks dict, None) or (None, why the row is skipped)."""
-    if set(row["checks"]) != _expected(case, suite):
+    stored = set(row["checks"])
+    if any(f.get("kind") == "hidden_tests" for f in case.get("facts", [])):
+        stored = {n for n in stored if not n.startswith("hidden:")}
+    if stored != _expected(case, suite):
         return None, "check set differs from the suite's current one"
     trace_path = Path(evals_dir).parent / row["trace_path"]
     if not trace_path.is_file():

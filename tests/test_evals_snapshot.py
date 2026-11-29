@@ -79,6 +79,13 @@ class SnapshotTest(unittest.TestCase):
         (self.repo / "same.txt").unlink()
         self.assertEqual(self.snap()["files"], {})
 
+    def test_lists_deleted_and_renamed_away_files(self):
+        (self.repo / "app.py").unlink()
+        git(self.repo, "mv", "same.txt", "moved.txt")
+        s = self.snap()
+        self.assertEqual(s["deleted"], ["app.py", "same.txt"])
+        self.assertEqual(s["files"], {"moved.txt": "unchanged\n"})
+
     def test_records_prompt_result_branch_and_commits(self):
         git(self.repo, "checkout", "-b", "fix/y")
         write(self.repo, "a.md", "a\n")

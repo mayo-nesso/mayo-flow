@@ -60,6 +60,11 @@ class ReportTest(unittest.TestCase):
         row1 = next(l for l in out.splitlines() if l.startswith("c1"))
         self.assertIn("0/1", row1)
 
+    def test_a_row_without_a_skill_hash_does_not_break_the_report(self):
+        out = render_report([rec(), rec(version=None, h=None, passed=False)])
+        self.assertIn("1.0.0 aaaaaaa m1", out)
+        self.assertIn("None none m1", out)
+
     def test_model_is_a_column(self):
         out = render_report([rec(model="m1"), rec(model="m2")])
         self.assertIn("m1", out)

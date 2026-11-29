@@ -2,7 +2,7 @@
 
 **Reported as:** `docs/50_audits/2026_11_29_logic_audit.md`, M1 to M5.
 
-## 1. `recheck` skips hidden-test rows and fails on default checks — open
+## 1. `recheck` skips hidden-test rows and fails on default checks — fixed
 
 **Files:** `evals/recheck.py` (`_expected`, `_recomputed`)
 
@@ -13,7 +13,7 @@ its id, so the check sets never match. A suite with no `checks` list passes
 **Fix:** leave `hidden:` keys out of the comparison for cases with such a fact
 (their values are kept), and default to `FEATURE_START` like `run_checks`.
 
-## 2. One row with no `skill_hash` crashes `report` — open
+## 2. One row with no `skill_hash` crashes `report` — fixed
 
 **Files:** `evals/report.py` (`_column`)
 
@@ -21,7 +21,7 @@ its id, so the check sets never match. A suite with no `checks` list passes
 
 **Fix:** show `none` in the column.
 
-## 3. The judge cannot see deletions — open
+## 3. The judge cannot see deletions — fixed
 
 **Files:** `evals/snapshot.py`, `evals/judge.py`
 
@@ -31,7 +31,7 @@ also hides the old path.
 **Fix:** a `deleted` key in the snapshot, only when not empty, listed in the
 judge prompt. Old snapshots judge as before.
 
-## 4. No test guards `is_error` in `result_success` — open
+## 4. No test guards `is_error` in `result_success` — fixed
 
 **Files:** `tests/test_evals_checks.py`
 

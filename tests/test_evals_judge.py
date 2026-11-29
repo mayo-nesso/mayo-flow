@@ -318,5 +318,18 @@ class UnlabelledTest(unittest.TestCase):
         self.assertEqual([r["trace_path"] for r in got], ["a", "c", "d", "e"])
 
 
+class DeletedFilesPromptTest(unittest.TestCase):
+    RUBRIC = {"criteria": [{"id": "k", "text": "t"}]}
+    SNAP = {"prompt": "do", "result_text": "done", "branch": "main",
+            "commits": [], "files": {}}
+
+    def test_names_the_deleted_files_only_when_there_are_some(self):
+        old = judge.build_prompt(self.RUBRIC, self.SNAP)
+        self.assertNotIn("Files deleted", old)
+        new = judge.build_prompt(self.RUBRIC,
+                                 dict(self.SNAP, deleted=["a.py", "b.md"]))
+        self.assertIn("Files deleted: a.py, b.md", new)
+
+
 if __name__ == "__main__":
     unittest.main()

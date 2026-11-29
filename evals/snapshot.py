@@ -3,6 +3,7 @@
 The fixture is a temp dir deleted after the trial; the snapshot keeps the text
 files new or changed vs the fixture's base commit (tracked, untracked and
 ignored alike, so excluded files such as .claude/handoff.md count), the
+paths deleted or renamed away (key `deleted`, only when there are some), the
 branch, the commit subjects since the base, the task prompt and the final
 reply. Binary files are skipped; each file and the total are size-capped.
 Files in `planted` (path -> bytes the harness put there before the run) are
@@ -42,12 +43,16 @@ def _inputs_at(repo, base, paths, max_file):
 def take_snapshot(repo, base, *, prompt, result_text, inputs=None,
                   planted=None, max_file=MAX_FILE, max_total=MAX_TOTAL):
     repo = Path(repo)
-    changed = _git(repo, "diff", "-z", "--name-only", base).split("\0")
+    # --no-renames: a rename must show its old path as deleted
+    changed = _git(repo, "diff", "-z", "--name-only", "--no-renames",
+                   base).split("\0")
     untracked = _git(repo, "ls-files", "-z", "--others").split("\0")
-    files, truncated, omitted, total = {}, [], [], 0
+    files, truncated, omitted, total, deleted = {}, [], [], 0, []
     for rel in sorted({p for p in changed + untracked if p}):
         path = repo / rel
         if not path.is_file():
+            if not path.exists() and not path.is_symlink():
+                deleted.append(rel)
             continue
         data = path.read_bytes()
         if planted and planted.get(rel) == data:
@@ -77,6 +82,8 @@ def take_snapshot(repo, base, *, prompt, result_text, inputs=None,
         "truncated": truncated,
         "omitted": omitted,
     }
+    if deleted:
+        snap["deleted"] = deleted
     if inputs:
         snap.update(_inputs_at(repo, base, inputs, max_file))
     return snap

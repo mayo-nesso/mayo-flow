@@ -85,6 +85,31 @@ class RecheckTest(unittest.TestCase):
         self.assertFalse(r["checks"]["tree_clean"])
         self.assertFalse(r["passed"])
 
+    def test_rechecks_a_row_with_hidden_tests(self):
+        self.set_suite({"skill": "s", "fixture": "f", "cases": [
+            {"id": "c1", "prompt": "/s x",
+             "checks": ["reports_pass"],
+             "facts": [{"id": "h", "kind": "hidden_tests", "dir": "d"}]}]})
+        self.store(self.row("c1", {"reports_pass": False,
+                                   "hidden:T.test_a": True},
+                            text="All 12 tests passed."))
+        summary = self.recheck()
+        self.assertEqual(summary["skipped"], [])
+        (r,) = self.rows()
+        self.assertEqual(r["checks"], {"reports_pass": True,
+                                       "hidden:T.test_a": True})
+
+    def test_a_suite_without_a_checks_list_uses_the_default_set(self):
+        from evals.checks import FEATURE_START
+        self.set_suite({"skill": "s", "fixture": "f",
+                        "cases": [{"id": "c1", "prompt": "/s x"}]})
+        checks = dict.fromkeys(FEATURE_START, True)
+        checks["result_success"] = False
+        self.store(self.row("c1", checks, text="done"))
+        summary = self.recheck()
+        self.assertEqual(summary["skipped"], [])
+        self.assertTrue(self.rows()[0]["checks"]["result_success"])
+
     def test_pass_can_turn_into_fail(self):
         self.store(self.row("c2", {"reports_pass": True,
                                    "proposes_audit": True},
