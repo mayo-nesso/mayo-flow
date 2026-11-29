@@ -1,7 +1,7 @@
 ---
 name: mayo-flow-fix-start
-description: "Start a bug fix spec-first: fix-plan, then fix/<slug> branch. Use when the user reports a bug or wants to plan a fix. Not for new features (use mayo-flow-feature-start)."
-version: 1.3.4
+description: "Start a bug fix spec-first: fix/<slug> branch, then fix-plan. Use when the user reports a bug or wants to plan a fix. Not for new features (use mayo-flow-feature-start)."
+version: 1.3.5
 ---
 
 # Start a new fix

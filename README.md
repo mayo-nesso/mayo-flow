@@ -80,7 +80,7 @@ flowchart TD
 From the repo root; the suite is these two commands:
 
 ```
-python3 -m unittest discover -s tests                  # SKILL.md frontmatter check
+python3 -m unittest discover -s tests                  # SKILL.md checks and eval harness tests
 python3 -m unittest discover -s mayo-flow-run-tests    # run-tests detector
 ```
 
@@ -100,7 +100,7 @@ python3 -m evals.run run feature-start-e2e --trials 3 --max-budget-usd 8 --timeo
 python3 -m evals.run decisions feature-start-e2e             # label open decisions explicit | silent (opus)
 ```
 
-Suites: `feature-start`, `run-tests`, `gitignore`, `handoff` (WRITE mode only), `handoff-resume` (two phases: write, then resume in a fresh session), `project-init`, `fix-start`, `branch-finish`, `tickets`, `feature-start-e2e` (see below).
+Suites: `feature-start`, `run-tests`, `gitignore`, `handoff` (WRITE mode only), `handoff-resume` (two phases: write, then resume in a fresh session), `project-init`, `fix-start`, `branch-finish`, `tickets`, `spec`, `delegate`, `feature-start-e2e` (see below).
 
 - Each trial runs headless `claude -p` in a throwaway git copy of the suite's fixture and checks the artifacts it leaves.
 - A suite is `evals/cases/<suite>/suite.json`; its `skill` field names the skill directory under test (e.g. `mayo-flow-feature-start`). Optional `checks` (names from `evals/checks.py`; default: the feature-start set) and `fixture` can be set on the suite or overridden per case. A fixture may ship a `setup.sh` (not copied; run in the copy after the initial commit) to pre-build branches, as `unittest-feature-done` does for `branch-finish`. A case with `"fixture_setup": false` skips that `setup.sh` (default `true`), so a case can reuse a fixture's plain `main` without the branches another suite builds on it. A suite may list `allow_writes` (paths relative to the fixture, e.g. `.claude/handoff.md`): protected paths that `-p` would otherwise deny to Write/Edit; a PermissionRequest hook approves exactly those, and every other denial is still recorded. Every `claude -p` call (trials and judge) runs with `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`, so nothing carries over between phases, trials or conditions through `~/.claude/projects/*/memory/`.

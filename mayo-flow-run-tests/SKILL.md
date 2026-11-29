@@ -1,7 +1,7 @@
 ---
 name: mayo-flow-run-tests
 description: Detect and run the project's full verification suite (tests, typecheck, lint) and report pass/fail. Use when the user asks to run the suite, or as the gate before any commit/merge. Not for writing tests.
-version: 1.4.0
+version: 1.4.1
 model: haiku
 ---
 
@@ -38,6 +38,10 @@ appear at once (`node` and `python`); run the commands of all of them.
   commands are — do not silently skip verification.
 
 Cache nothing across runs — re-detect each time, since scripts change.
+
+These commands run code from the repo. In a repo the user did not write (for
+example a clone of someone else's project), show the commands and ask the user
+before running any of them.
 
 ## 2. Run each command, in order, stopping at the first failure
 

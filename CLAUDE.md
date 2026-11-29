@@ -42,13 +42,13 @@ write to the repo in English.
 ## 5. Branching
 
 - Create a new branch before starting any work. Default base: `main`.
-- Exception: when the work is scoped to a larger feature already in progress on its own `feature/*` branch (not yet merged to `main`), branch off that feature branch instead, and merge back into it — not into `main` — until the whole feature ships. `mayo-flow-fix-start`/`mayo-flow-feature-start` apply this automatically.
-- Branch naming: `feature/`, `fix/`, `chore/` prefix.
+- Exception: when the work is scoped to a larger feature already in progress on its own `feature/*` branch (not yet merged to `main`), branch off that feature branch instead, and merge back into it — not into `main` — until the whole feature ships. `mayo-flow-feature-start` asks before doing this; `mayo-flow-fix-start` asks only when the base is unclear.
+- Branch naming: `feature/`, `fix/`, `chore/` prefix. Exception: `mayo-flow-grill`'s throwaway `prototype/<name>` branch, never merged.
 - `main` is always stable and deployable.
 
 ## 6. Feature specs
 
-When starting a feature (not a fix or chore), write a spec before touching any code. Default location: `docs/features/` — but use whatever doc-folder convention the project has already adopted (e.g. `docs/10_features/`); `mayo-flow-feature-start` detects this automatically.
+When starting a feature (not a fix or chore), write a spec before touching any code. Default location: `docs/10_features/` — but use whatever doc-folder convention the project has already adopted (e.g. a plain `docs/features/`); `mayo-flow-feature-start` detects this automatically.
 
 - Location: a feature folder `YYYY_MM_DD_<slug>/` (e.g. `2026_04_13_export_date_filter/`) holding `spec.md` and, for medium/large features, `tickets/NN_<slug>.md`. Older flat `YYYY_MM_DD_<slug>.md` specs stay valid.
 - Content: goal, decisions/trade-offs, step-by-step implementation plan, test cases
@@ -105,13 +105,13 @@ not just prose to reinterpret each time. Use them instead of improvising:
 - `mayo-flow-grill` — one-question-at-a-time interview with a recommended answer each time, to resolve every open decision of a plan before the spec. Called by `mayo-flow-feature-start`; usable standalone.
 - `mayo-flow-tickets` — split a feature spec into tracer-bullet tickets (vertical slices with blocking edges) as markdown files in the feature folder. Called by `mayo-flow-feature-start`.
 - `mayo-flow-design` — single entry point for UI/design work: says which Impeccable command to run at which stage. Called by `mayo-flow-feature-start`, `mayo-flow-tickets`, `mayo-flow-branch-finish`, `mayo-flow-audit` and `mayo-flow-project-init` when the work touches UI; usable standalone.
-- `mayo-flow-fix-start` — start a fix: fix-plan first, then `fix/<slug>` branch.
+- `mayo-flow-fix-start` — start a fix: `fix/<slug>` branch, then the fix-plan, committed alone.
 - `mayo-flow-delegate` — the main thread coordinates; implementation, tests, refactors, reviews and doc rewrites go to fresh agents with specific context (worktree per parallel agent, coordinator verifies every hand-back).
 - `mayo-flow-run-tests` — detect and run the project's full verification suite (test/typecheck/lint); run before every commit, not just at the end.
 - `mayo-flow-branch-finish` — gate on the full suite, merge `--no-ff`, archive the spec/fix-plan once fully done, update the project's structure doc if one exists, and check whether a periodic audit is due.
 - `mayo-flow-audit` — run a security/performance/code-quality/patterns audit on request or when `mayo-flow-branch-finish` flags one as due.
 - `mayo-flow-store-preflight` — check a built iOS .ipa or Android .aab (and a manual checklist) before uploading to App Store Connect / Google Play.
-- `mayo-flow-handoff` — before a `/clear`, leave a clean repo and a temporary `.claude/handoff.md`; after it, resume from that file.
+- `mayo-flow-handoff` — before a `/clear`, write a temporary `.claude/handoff.md` and report anything uncommitted; after it, resume from that file.
 - `mayo-flow-initial-discovery` — pass to find loose ends and stress the plan before building: review what exists, research similar products and rules with links, roast the assumptions across every aspect of the app, settle open questions in short guided rounds, and write every answer into PLAN, phases and specs. Use after PLAN/specs exist and before the next phase, or when the user asks what they are missing or says "roast me".
 
 Invoke `mayo-flow-project-init` as the very first step of a new project (it
