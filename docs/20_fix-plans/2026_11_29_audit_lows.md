@@ -4,7 +4,7 @@
 `..._security_audit.md`. Each item below keeps the audit's id; the evidence is
 there.
 
-## A. Eval harness (`evals/`, `tests/`) — open
+## A. Eval harness (`evals/`, `tests/`) — fixed
 
 - Logic L1: a git failure in `checks.py` must fail the check, not pass it.
 - Logic L2: the judge must not see harness files in old hermetic snapshots.

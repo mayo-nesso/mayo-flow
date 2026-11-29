@@ -63,6 +63,10 @@ d.mkdir(parents=True)
 (d / "spec.md").write_text("s\\n")
 git("add", ".")
 git("commit", "-q", "-m", "docs: add spec")
+if os.environ.get("FAKE_READ_SKILL"):  # a read the skills hook let through
+    print(json.dumps({{"type": "assistant", "message": {{"content": [
+        {{"type": "tool_use", "name": "Bash", "id": "r1",
+          "input": {{"command": "cat ~/.claude/ski''lls/x/SKILL.md"}}}}]}}}}))
 if os.environ.get("FAKE_MODE") == "linger-busy":  # an agent still runs
     print(json.dumps({{"type": "system", "subtype": "background_tasks_changed",
                        "tasks": [{{"task_id": "a1", "task_type": "local_agent"}}]}}))
@@ -469,6 +473,28 @@ class RunnerTest(unittest.TestCase):
         self.assertIn("claude exited 1", recs[1]["error"])
         self.assertIsNone(recs[2]["error"])
 
+    def test_snapshot_failure_is_recorded_and_the_checks_still_run(self):
+        with mock.patch.object(snapshot, "take_snapshot",
+                               side_effect=OSError("disk full")):
+            self.cli("run", "my-suite")
+        (rec,) = self.results()
+        self.assertIn("snapshot failed", rec["error"])
+        self.assertIn("disk full", rec["error"])
+        self.assertTrue(all(rec["checks"].values()), rec["checks"])
+        self.assertFalse(rec["passed"])
+
+    def test_checks_failure_is_recorded_after_the_snapshot(self):
+        with mock.patch.object(run, "run_checks",
+                               side_effect=RuntimeError("bad check")):
+            self.cli("run", "my-suite")
+        (rec,) = self.results()
+        self.assertIn("checks failed", rec["error"])
+        self.assertIn("bad check", rec["error"])
+        self.assertEqual(rec["checks"], {})
+        self.assertFalse(rec["passed"])
+        self.assertTrue(snapshot.snapshot_path(
+            self.evals.parent / rec["trace_path"]).is_file())
+
     def test_other_skill_ref_is_not_supported(self):
         with self.assertRaises(SystemExit) as cm:
             self.cli("run", "my-suite", "--skill-ref", "v1")
@@ -718,6 +744,16 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual(rec["condition"], "baseline")
         self.assertEqual(rec["isolation"], "skills-blocked")
 
+    def test_plain_row_records_whether_its_trace_read_a_skill(self):
+        self.cli("run", "my-suite", "--baseline")
+        with mock.patch.dict(os.environ, {"FAKE_READ_SKILL": "1"}):
+            self.cli("run", "my-suite", "--baseline")
+            self.cli("run", "my-suite")
+        clean, leaked, skill = self.results()
+        self.assertIs(clean["skill_read"], False)
+        self.assertIs(leaked["skill_read"], True)
+        self.assertNotIn("skill_read", skill)
+
     def test_skill_condition_keeps_the_slash_command(self):
         self.cli("run", "my-suite")
         argv = json.loads(self.out.read_text())["argv"]
@@ -798,6 +834,29 @@ class RunnerTest(unittest.TestCase):
         judged = [r for r in self.results() if r.get("kind") == "judge"]
         self.assertEqual([r["judge_model"] for r in judged],
                          ["sonnet", "haiku"])
+
+    def test_judge_and_decisions_hide_installed_files_of_hermetic_rows(self):
+        # an old hermetic row whose snapshot still holds the installed skill
+        self.write_rubric()
+        self.decisions_suite()
+        self.cli("run", "my-suite")
+        path = self.evals / "results" / "my-suite.jsonl"
+        (rec,) = self.results()
+        path.write_text(json.dumps(dict(rec, isolation="project-sources"))
+                        + "\n")
+        snap_path = snapshot.snapshot_path(
+            self.evals.parent / rec["trace_path"])
+        snap = json.loads(snap_path.read_text())
+        snap["files"][".claude/skills/my-skill/SKILL.md"] = "skill text"
+        snapshot.write_snapshot(snap_path, snap)
+        for cmd, reply in (("judge", None), ("decisions", self.LABELS)):
+            with self.subTest(cmd), mock.patch.dict(
+                    os.environ, {"FAKE_JUDGE_REPLY": reply or ""}):
+                self.cli(cmd, "my-suite")
+                stdin = json.loads(
+                    Path(str(self.out) + ".judge").read_text())["stdin"]
+                self.assertIn("docs/10_features/2026_11_18_x/spec.md", stdin)
+                self.assertNotIn(".claude/skills", stdin)
 
     def test_judge_command_skips_trials_without_a_snapshot(self):
         self.write_rubric()

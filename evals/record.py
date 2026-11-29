@@ -26,6 +26,11 @@ def file_hash(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+def passed(checks, error):
+    """A trial passes when it has checks, all are true and it has no error."""
+    return bool(checks) and all(checks.values()) and error is None
+
+
 def build_record(*, skill, skill_version, skill_hash, skill_ref, case_id,
                  suite_hash, trial, checks, trace, trace_path, error=None,
                  ts=None, condition="skill"):
@@ -41,7 +46,7 @@ def build_record(*, skill, skill_version, skill_hash, skill_ref, case_id,
         "suite_hash": suite_hash,
         "trial": trial,
         "checks": checks,
-        "passed": bool(checks) and all(checks.values()) and error is None,
+        "passed": passed(checks, error),
         "cost_usd": trace.get("cost_usd"),
         "duration_ms": trace.get("duration_ms"),
         "num_turns": trace.get("num_turns"),

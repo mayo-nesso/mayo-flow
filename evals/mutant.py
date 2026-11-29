@@ -85,8 +85,14 @@ def planted(fixture):
 
 def install_claude_md(fixture, claude_md):
     """Copy `claude_md` into the fixture as CLAUDE.md and hide it (and
-    .claude/) from git."""
+    .claude/) from git. SystemExit when the fixture has its own CLAUDE.md:
+    the run would be measured against the scenario instead. For the same
+    reason a hermetic run does not fit a skill that writes CLAUDE.md
+    (project-init): its checks would read the scenario file."""
     fixture = Path(fixture)
+    if (fixture / "CLAUDE.md").exists():
+        raise SystemExit(f"the fixture has its own CLAUDE.md: a CLAUDE.md "
+                         f"scenario would replace it ({fixture})")
     shutil.copyfile(claude_md, fixture / "CLAUDE.md")
     exclude = fixture / ".git" / "info" / "exclude"
     exclude.parent.mkdir(parents=True, exist_ok=True)

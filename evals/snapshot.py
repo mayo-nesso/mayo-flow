@@ -48,12 +48,15 @@ def take_snapshot(repo, base, *, prompt, result_text, inputs=None,
                    base).split("\0")
     untracked = _git(repo, "ls-files", "-z", "--others").split("\0")
     files, truncated, omitted, total, deleted = {}, [], [], 0, []
+    root = repo.resolve()
     for rel in sorted({p for p in changed + untracked if p}):
         path = repo / rel
         if not path.is_file():
             if not path.exists() and not path.is_symlink():
                 deleted.append(rel)
             continue
+        if not path.resolve().is_relative_to(root):
+            continue  # a link out of the repo: never copy what it points at
         data = path.read_bytes()
         if planted and planted.get(rel) == data:
             continue
