@@ -160,6 +160,8 @@ class ResultAndRunTest(RepoCase):
                                                 "is_error": True}))
         self.assertFalse(checks.result_success({"subtype": None,
                                                 "is_error": None}))
+        self.assertFalse(checks.result_success({"subtype": "success",
+                                                "is_error": True}))
 
     def test_run_checks_all_pass(self):
         self.good_feature()

@@ -37,7 +37,7 @@ def _condition(r):
 
 
 def _column(r):
-    col = f"{r['skill_version']} {r['skill_hash'][:7]} {r['model']}"
+    col = f"{r['skill_version']} {(r['skill_hash'] or 'none')[:7]} {r['model']}"
     return col if _condition(r) == "skill" else f"{col} {_condition(r)}"
 
 

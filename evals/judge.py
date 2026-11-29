@@ -42,6 +42,8 @@ def _work_lines(snap):
     for path, text in snap.get("files", {}).items():
         cut = " (truncated)" if path in snap.get("truncated", []) else ""
         lines += [f'<file path="{path}"{cut}>', text, "</file>"]
+    if snap.get("deleted"):
+        lines.append("Files deleted: " + ", ".join(snap["deleted"]))
     if snap.get("omitted"):
         lines.append("Files left out for size: " + ", ".join(snap["omitted"]))
     return lines
