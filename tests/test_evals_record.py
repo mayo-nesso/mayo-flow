@@ -118,6 +118,14 @@ class BuildRecordTest(TmpCase):
         self.assertFalse(self.build(checks={})["passed"])
 
 
+class PassedTest(unittest.TestCase):
+    def test_every_check_true_and_no_error(self):
+        self.assertTrue(record.passed({"a": True, "b": True}, None))
+        self.assertFalse(record.passed({"a": True, "b": False}, None))
+        self.assertFalse(record.passed({"a": True}, "timeout"))
+        self.assertFalse(record.passed({}, None))
+
+
 class AppendTest(TmpCase):
     def test_append_only(self):
         p = self.tmp / "results" / "s.jsonl"

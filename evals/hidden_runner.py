@@ -6,6 +6,7 @@ eval runner down. Only the last stdout line is the result.
 """
 import io
 import json
+import os
 import sys
 import unittest
 
@@ -38,4 +39,6 @@ def main(directory):
 
 
 if __name__ == "__main__":
+    # run with -I: the repo (cwd) goes after the stdlib, never before it
+    sys.path.append(os.getcwd())
     main(sys.argv[1])

@@ -1,7 +1,7 @@
 ---
 name: mayo-flow-tickets
 description: "Split a feature spec into tracer-bullet tickets (thin vertical slices with blocking edges) as markdown files in the feature folder. Called by mayo-flow-feature-start for medium/large features, or when the user asks to split a spec into work items. Not for writing the spec."
-version: 1.2.3
+version: 1.2.4
 context: fork
 model: opus
 background: false
@@ -83,6 +83,8 @@ only (this skill cannot ask questions):
   ticket in the same wave touches.
 - Rule: colliding tickets are serialized, or told to put new code in new files
   and wire it in with a one-line edit to the shared file.
+
+Save the same block to `<feature-folder>/tickets/README.md`.
 
 Do not commit; the caller commits the `tickets/` folder alone after
 the user approves, as `docs: add tickets for <slug>` (or the repo's own

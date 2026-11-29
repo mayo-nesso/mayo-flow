@@ -1,7 +1,7 @@
 ---
 name: mayo-flow-delegate
 description: "Delegate implementation, tests, refactors, reviews and doc rewrites to fresh agents while the main thread coordinates. Use while working a ticket set, or when the user says delegate, parallel or agents. Not for answering questions or one-line edits."
-version: 1.2.4
+version: 1.2.5
 ---
 
 # Delegate the work, coordinate the result
@@ -48,8 +48,8 @@ sets the model when that skill itself runs; it does not carry over to an Agent c
 - One worktree per parallel agent, branching from the current feature branch
   and merging back into it.
 - Put new code in new files and wire it in with one-line edits to shared
-  files, to avoid conflicts. The tickets' `Touches` fields and Parallel plan
-  show where tickets collide.
+  files, to avoid conflicts. The tickets' `Touches` fields and the Parallel plan
+  in `tickets/README.md` show where tickets collide.
 
 ## 5. Merging back
 

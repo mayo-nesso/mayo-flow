@@ -107,6 +107,18 @@ class ReportTest(unittest.TestCase):
                       "(no skills-blocked field)", out)
         self.assertNotIn("0/1", out)
 
+    def test_plain_rows_whose_trace_read_a_skill_are_excluded(self):
+        out = render_report([
+            rec(trace="a"),
+            dict(rec(condition="baseline", trace="b"), skill_read=False),
+            dict(rec(condition="baseline", trace="c", passed=False),
+                 skill_read=True)])
+        self.assertIn("1/1", out.splitlines()[2])
+        self.assertNotIn("0/1", out)
+        self.assertIn("1 plain-condition trials excluded: the trace read a "
+                      "skill", out)
+        self.assertNotIn("not isolated", out)
+
     def test_no_footnote_when_nothing_is_excluded(self):
         self.assertNotIn("excluded", render_report(
             [rec(), rec(condition="baseline")]))

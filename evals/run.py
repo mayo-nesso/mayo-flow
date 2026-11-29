@@ -30,8 +30,9 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from evals import judge, mutant as mutant_mod, record, recheck, snapshot
-from evals.checks import fact_checks, run_checks
+from evals import (block_skills_hook, judge, mutant as mutant_mod, record,
+                   recheck, snapshot)
+from evals.checks import CASE_TRACE_KEYS, fact_checks, run_checks
 from evals.claude_env import claude_env
 from evals.report import load_results, render_report
 from evals.skillref import WORKING_TREE
@@ -330,9 +331,7 @@ def run_trial(*, name, case, suite, suite_hash, trial, evals_dir, repo_root,
         trace, checks, check_error, observed = {}, {}, None, {}
         try:
             trace = parse_trace(trace_path)
-            for key in ("agent_roles", "prompt_rules", "parallel_wave",
-                        "wave_two", "reply_names_gap", "mutation_proof"):
-                # read by the delegate checks
+            for key in CASE_TRACE_KEYS:  # read by the delegate checks
                 if key in case:
                     trace[key] = case[key]
         except Exception as e:  # noqa: BLE001
@@ -399,6 +398,8 @@ def run_trial(*, name, case, suite, suite_hash, trial, evals_dir, repo_root,
         rec["hidden_hash"] = record.skill_hash(hidden[0])
     if plain:
         rec["isolation"] = "skills-blocked"  # see block_skills_hook.py
+        rec["skill_read"] = block_skills_hook.reads_a_skill(
+            first.get("events", []) + trace.get("events", []))
     elif hermetic:
         rec["isolation"] = "project-sources"  # see evals/mutant.py
     if mutant:
@@ -423,7 +424,7 @@ def judge_and_record(trial_rec, *, results_path, evals_dir, rubric_path,
     j = judge.judge_trial(evals_dir=evals_dir,
                           trace_path=trial_rec["trace_path"],
                           rubric_path=rubric_path, claude_bin=claude_bin,
-                          model=model)
+                          model=model, hermetic=judge.hermetic(trial_rec))
     record.append_result(results_path, j)
     if j["judge"] is None:
         return f"judge error: {j['error']}"
@@ -514,7 +515,7 @@ def main(argv=None, *, evals_dir=None, repo_root=None, claude_md=None):
                 line = judge.judge_decisions(
                     evals_dir=evals_dir, trace_path=rec["trace_path"],
                     decisions=by_case[rec["case_id"]], claude_bin=claude_bin,
-                    model=args.judge_model)
+                    model=args.judge_model, hermetic=judge.hermetic(rec))
             except UsageLimit as e:
                 _stop(e, f"the decisions of {label}")
             record.append_result(results_path, line)

@@ -390,12 +390,17 @@ def render_report(records, decisions=None, mutants=None):
     labelled = [r for r in records if r.get("kind") == "decisions"]
     records = [r for r in records if "kind" not in r]  # trials, not judgements
     excluded = sum(not _isolated(r) for r in records)
-    records = [r for r in records if _isolated(r)]
+    read = sum(bool(r.get("skill_read")) for r in records if _isolated(r))
+    records = [r for r in records
+               if _isolated(r) and not r.get("skill_read")]
     if not records:
         return "no results"
-    footnote = [] if not excluded else [
-        "", f"{excluded} plain-condition trials excluded: not isolated "
-            "(no skills-blocked field)"]
+    notes = [f"{excluded} plain-condition trials excluded: not isolated "
+             "(no skills-blocked field)"] if excluded else []
+    if read:  # see block_skills_hook.reads_a_skill
+        notes.append(f"{read} plain-condition trials excluded: the trace "
+                     "read a skill")
+    footnote = ["", *notes] if notes else []
     # one block per suite and CLAUDE.md: rows with another CLAUDE.md file
     # are not comparable
     groups = {}

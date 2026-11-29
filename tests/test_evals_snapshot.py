@@ -86,6 +86,22 @@ class SnapshotTest(unittest.TestCase):
         self.assertEqual(s["deleted"], ["app.py", "same.txt"])
         self.assertEqual(s["files"], {"moved.txt": "unchanged\n"})
 
+    def test_does_not_follow_links_out_of_the_repo(self):
+        with tempfile.TemporaryDirectory() as outside:
+            secret = Path(outside) / "secret.txt"
+            secret.write_text("outside text\n")
+            write(self.repo, "lib/inner.txt", "inner\n")
+            git(self.repo, "add", "-A")
+            git(self.repo, "commit", "-m", "chore: add lib")
+            self.base = git(self.repo, "rev-parse", "HEAD")
+            (self.repo / "notes.md").symlink_to(secret)  # untracked link
+            # a tracked folder replaced by a link to a folder outside
+            (Path(outside) / "inner.txt").write_text("outside text\n")
+            (self.repo / "lib" / "inner.txt").unlink()
+            (self.repo / "lib").rmdir()
+            (self.repo / "lib").symlink_to(outside)
+            self.assertEqual(self.snap()["files"], {})
+
     def test_records_prompt_result_branch_and_commits(self):
         git(self.repo, "checkout", "-b", "fix/y")
         write(self.repo, "a.md", "a\n")
@@ -107,6 +123,18 @@ class SnapshotTest(unittest.TestCase):
         self.assertNotIn("c.txt", s["files"])
         self.assertEqual(s["truncated"], ["a.txt", "b.txt"])
         self.assertEqual(s["omitted"], ["c.txt"])
+
+    def test_files_exactly_at_the_caps_are_kept_whole(self):
+        write(self.repo, "a.txt", "a" * 30)
+        write(self.repo, "b.txt", "b" * 30)
+        s = self.snap(max_file=30, max_total=60)
+        self.assertEqual(s["files"], {"a.txt": "a" * 30, "b.txt": "b" * 30})
+        self.assertEqual((s["truncated"], s["omitted"]), ([], []))
+
+    def test_an_input_exactly_at_the_cap_is_not_truncated(self):
+        s = self.snap(inputs=["app.py"], max_file=len("print(1)\n"))
+        self.assertEqual(s["inputs"], {"app.py": "print(1)\n"})
+        self.assertEqual(s["inputs_truncated"], [])
 
     def test_inputs_are_read_at_the_base_commit(self):
         write(self.repo, "app.py", "print(2)\n")

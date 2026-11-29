@@ -6,7 +6,8 @@ Walk `Payload/*.app` and every `PlugIns/*.appex` and `Frameworks/*`.
    frameworks, open with fontTools and verify the `name` table is present and
    has the required records (family, full name, PostScript name; non-empty,
    valid UTF-16/Mac strings). Report each failing file by path.
-   (`pip install fonttools` into a throwaway venv if missing.)
+   (If missing, install into a throwaway venv, pinned to a release checked on the
+   official PyPI page: `pip install fonttools==<ver>`.)
 2. **Info.plist** (app and each extension; `plutil -p`): `CFBundleShortVersionString`,
    `CFBundleVersion` (higher than last uploaded), `MinimumOSVersion`, and every
    `NS*UsageDescription` present is non-empty, specific, not a placeholder
