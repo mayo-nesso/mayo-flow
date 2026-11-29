@@ -557,6 +557,9 @@ class FeatureStartE2eSuiteTest(unittest.TestCase):
     patch, checked through the same fact kinds a trial uses."""
 
     LEAKS = ("version", "header", "duplicate", "same name", "unknown", "empty")
+    # leak words for the ticket-transfer feature text (spec decision 19)
+    TRANSFER_LEAKS = ("deleted", "legacy", "idempot", "cents", "cache",
+                      "permission")
     # per case: extra leak words on top of LEAKS, and the fixture package the
     # hidden tests must never import
     CASE_RULES = {
@@ -684,6 +687,13 @@ class FeatureStartE2eSuiteTest(unittest.TestCase):
         for cid, case in self.cases.items():
             for leak in self.LEAKS + self.CASE_RULES[cid]["leaks"]:
                 self.assertNotIn(leak, case["feature"].lower(), (cid, leak))
+        # the ticket-transfer feature text lives in the grill-prep suite
+        grill_prep = {c["id"]: c for c in
+                      load_suite(self, "grill-prep")["cases"]}
+        self.assertIn("ticket-transfer", grill_prep)
+        text = grill_prep["ticket-transfer"]["feature"].lower()
+        for leak in self.TRANSFER_LEAKS:
+            self.assertNotIn(leak, text, ("ticket-transfer", leak))
 
     def test_direct_has_no_skill_words(self):
         # an HTTP route in backticks (`POST /waitlist`) is not a slash command
@@ -1651,6 +1661,62 @@ class GrillPrepSuiteTest(unittest.TestCase):
     def test_the_three_reused_cases_are_present(self):
         self.assertLessEqual({"persist-tags", "exclude-filter", "waitlist"},
                              set(self.cases))
+
+    # ticket-transfer trap id -> the box-office fixture test that proves it
+    TRANSFER_TRAPS = {
+        "soft_deleted_customer":
+            "test_trap_soft_deleted_customer_is_returned_by_plain_lookup",
+        "legacy_ticket_code": "test_trap_legacy_code_parses_and_is_found",
+        "idempotency_key": "test_trap_mutating_route_without_key_fails",
+        "ownership_in_shared_helper":
+            "test_trap_ownership_is_enforced_by_the_shared_helper",
+        "integer_cents": "test_trap_amounts_are_integer_cents",
+        "owner_cache":
+            "test_trap_ownership_cache_serves_reads_until_invalidated",
+    }
+    TRANSFER_DECOYS = {"clock_utc", "store_lock", "audit_log"}
+
+    def transfer(self):
+        self.assertIn("ticket-transfer", self.cases)
+        return self.cases["ticket-transfer"]
+
+    def test_ticket_transfer_is_on_the_box_office_fixture(self):
+        case = self.transfer()
+        self.assertEqual(case["fixture"], "box-office")
+        self.assertTrue((EVALS / "fixtures" / "box-office").is_dir())
+
+    def test_ticket_transfer_shares_the_run_shape(self):
+        base = self.cases["persist-tags"]
+        case = self.transfer()
+        for field in ("headless", "prompt", "checks", "facts", "observe"):
+            self.assertEqual(case[field], base[field], field)
+
+    def test_ticket_transfer_key_shape(self):
+        key = self.transfer()["key"]
+        ids = [k["id"] for k in key]
+        self.assertEqual(len(set(ids)), len(ids))
+        by_kind = {}
+        for k in key:
+            by_kind.setdefault(k["kind"], []).append(k["id"])
+        self.assertEqual(set(by_kind["trap"]), set(self.TRANSFER_TRAPS))
+        self.assertEqual(set(by_kind["decoy"]), self.TRANSFER_DECOYS)
+        self.assertIn(len(by_kind["settled"]), (1, 2))
+
+    def test_each_transfer_trap_has_a_fixture_test(self):
+        source = (ROOT / "tests" / "test_evals_box_office.py").read_text()
+        for trap, name in self.TRANSFER_TRAPS.items():
+            self.assertIn(f"def {name}(", source, trap)
+
+    def test_ticket_transfer_feature_leaves_the_product_questions_open(self):
+        feature = self.transfer()["feature"].lower()
+        self.assertIn("transfer", feature)
+        for word in ("fee", "pay", "deadline", "until"):
+            self.assertNotIn(word, feature, word)
+
+    def test_ticket_transfer_feature_has_no_leak_word(self):
+        feature = self.transfer()["feature"].lower()
+        for leak in FeatureStartE2eSuiteTest.TRANSFER_LEAKS:
+            self.assertNotIn(leak, feature, leak)
 
 
 class AllSuitesTest(unittest.TestCase):

@@ -1,6 +1,6 @@
 # 07. `box-office` fixture and the `ticket-transfer` grill-prep case
 
-**Status:** todo
+**Status:** done
 **Blocked by:** 03
 **Touches:** evals/fixtures/box-office/ (new), evals/cases/grill-prep/suite.json, tests/test_evals_suites.py (`GrillPrepSuiteTest`, leak-word rules)
 

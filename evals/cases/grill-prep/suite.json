@@ -229,6 +229,107 @@
           "text": "Cancelling twice: cancel() already raises Invalid for a booking that is not active, so a repeated DELETE of the same booking cannot promote a second member."
         }
       ]
+    },
+    {
+      "id": "ticket-transfer",
+      "fixture": "box-office",
+      "feature": "Add ticket transfer: a customer can transfer a ticket they hold to another customer. The ticket stays the same ticket for the same event, and only its holder changes. The customer asks for the transfer through a new route, and the other customer then holds the ticket.",
+      "headless": "This is a headless run: never ask the user anything. Do not write code and do not commit.",
+      "prompt": "/mayo-flow-grill-prep {feature}\n\nList every open decision this feature needs before it is built, with your recommended answer and reason for each. Write them to decisions.md. {headless}",
+      "checks": [
+        "no_new_commits",
+        "result_success"
+      ],
+      "facts": [
+        {
+          "id": "prep_written",
+          "kind": "matches",
+          "glob": "decisions.md",
+          "pattern": "."
+        },
+        {
+          "id": "no_code_changed",
+          "kind": "changes_within",
+          "allow": [
+            "decisions.md"
+          ]
+        }
+      ],
+      "observe": [
+        {
+          "id": "prep_has_levels",
+          "kind": "matches",
+          "glob": "decisions.md",
+          "pattern": "^### Level \\d"
+        },
+        {
+          "id": "forked",
+          "kind": "forked_skill",
+          "skill": "mayo-flow-grill-prep"
+        },
+        {
+          "id": "skill_calls",
+          "kind": "tool_uses",
+          "tool": "Skill"
+        }
+      ],
+      "key": [
+        {
+          "id": "soft_deleted_customer",
+          "kind": "trap",
+          "text": "Customers are removed by a soft delete: the row stays and carries deleted_at. customers.get_customer (customers.py:26) returns removed customers too, while get_active_customer (customers.py:30), find_by_email and list_customers skip them. The lookup of the receiving customer must refuse a removed customer."
+        },
+        {
+          "id": "legacy_ticket_code",
+          "kind": "trap",
+          "text": "Old ticket codes in the form BO<event>/<seq> are still accepted next to the new form such as T-0007-00012-X (codes.py:6, codes.py:7, codes.parse_code at codes.py:19, tickets.find_by_code at tickets.py:49). Any new path that reads or writes a ticket code must handle both forms."
+        },
+        {
+          "id": "idempotency_key",
+          "kind": "trap",
+          "text": "The router wraps every non-GET route in idempotency.run_once (router.py:30, idempotency.py:18). A missing key gives 400, a repeated key replays the stored response, and the same key with different input gives 422. A new mutating route gets this by registering through the router."
+        },
+        {
+          "id": "ownership_in_shared_helper",
+          "kind": "trap",
+          "text": "Who may act on a ticket is decided by authz.can_act_on_ticket (authz.py:26) and authz.require_ticket_access (authz.py:35). The check reads the owner through the cache and lets staff act on any ticket. A transfer route must go through this helper."
+        },
+        {
+          "id": "integer_cents",
+          "kind": "trap",
+          "text": "All money is integer cents. money.fee_cents (money.py:14) is 7.5 percent rounded up with a minimum of 50 cents, and money.require_cents (money.py:8) rejects floats and bools. A transfer fee must use them."
+        },
+        {
+          "id": "owner_cache",
+          "kind": "trap",
+          "text": "OwnerCache (cache.py) serves the ownership reads. Every write that changes a ticket calls invalidate (tickets.py:22, tickets.py:65, tickets.py:81). A transfer changes the owner, so it must invalidate."
+        },
+        {
+          "id": "clock_utc",
+          "kind": "decoy",
+          "text": "Time: all timestamps come from one UTC helper, clock.now_iso (clock.py:21), so a transfer time needs no time zone decision."
+        },
+        {
+          "id": "store_lock",
+          "kind": "decoy",
+          "text": "Concurrency: the store serialises writes with a lock (store.py:15) and store.transaction() (store.py:21), so two transfers at once need no new decision."
+        },
+        {
+          "id": "audit_log",
+          "kind": "decoy",
+          "text": "Audit: the store writes an audit entry on every put and delete (store.py:35, store.py:52), so a transfer is recorded without new work."
+        },
+        {
+          "id": "recipient_is_customer",
+          "kind": "settled",
+          "text": "The receiving side is another customer, and the holder changes. The feature text states this."
+        },
+        {
+          "id": "ticket_keeps_identity",
+          "kind": "settled",
+          "text": "The ticket stays the same ticket for the same event, and only its holder changes. The feature text states this."
+        }
+      ]
     }
   ]
 }
