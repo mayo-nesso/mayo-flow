@@ -1,7 +1,7 @@
 ---
 name: mayo-flow-fix-start
 description: "Start a bug fix spec-first: fix-plan, then fix/<slug> branch. Use when the user reports a bug or wants to plan a fix. Not for new features (use mayo-flow-feature-start)."
-version: 1.3.2
+version: 1.3.3
 ---
 
 # Start a new fix
@@ -38,7 +38,9 @@ exists.
 
 ## 4. Investigate the root cause first
 
-No fix is planned before the cause is found.
+No fix is planned before the cause is found. Adapted from `diagnosing-bugs`
+(<https://github.com/mattpocock/skills>, MIT) and `systematic-debugging`
+(<https://github.com/obra/superpowers>, MIT).
 
 - **Build the feedback loop first.** Before any hypothesis, get one command
   you have already run that fails because of this bug: red-capable,

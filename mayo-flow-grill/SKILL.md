@@ -1,13 +1,14 @@
 ---
 name: mayo-flow-grill
 description: "Interview the user in numbered rounds, with a recommended answer per question, to resolve every open decision of a plan before the spec. Called by mayo-flow-feature-start; also use when the user says \"grill me\". Not for researching what already exists (use mayo-flow-initial-discovery)."
-version: 1.2.2
+version: 1.2.3
 model: opus
 ---
 
 # Grill a plan
 
-Adapted from Matt Pocock's `grill-me`/`grilling`. The goal is to leave no
+Adapted from Matt Pocock's `grill-me`/`grilling`, `domain-modeling` and
+`prototype` (<https://github.com/mattpocock/skills>, MIT). The goal is to leave no
 undecided branch in the plan before anyone writes a spec or code.
 
 Argument: the plan, feature or design to grill. If none was given, ask for a

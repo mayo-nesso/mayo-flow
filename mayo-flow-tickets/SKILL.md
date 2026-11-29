@@ -1,7 +1,7 @@
 ---
 name: mayo-flow-tickets
 description: "Split a feature spec into tracer-bullet tickets (thin vertical slices with blocking edges) as markdown files in the feature folder. Called by mayo-flow-feature-start for medium/large features, or when the user asks to split a spec into work items. Not for writing the spec."
-version: 1.2.2
+version: 1.2.3
 context: fork
 model: opus
 background: false
@@ -9,7 +9,8 @@ background: false
 
 # Break a spec into tickets
 
-Adapted from Matt Pocock's `to-tickets`. Tickets live as markdown files in the
+Adapted from Matt Pocock's `to-tickets`
+(<https://github.com/mattpocock/skills>, MIT). Tickets live as markdown files in the
 repo, next to the spec. No external tracker.
 
 Argument: path to the feature folder (or its `spec.md`). If none was given,

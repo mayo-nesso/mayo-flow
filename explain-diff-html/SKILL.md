@@ -7,7 +7,9 @@ description: Investigate a code change, diff, branch, or pull request and shape 
 
 This skill covers only the **investigation and narrative-building** half of explaining a code change. Rendering is not this skill's job — that lives entirely in `mayo-interactive-understanding-html`, which already owns the gated-section quiz engine, the Glossary, the timeline component, and the quiz-balance checker. Duplicating that machinery here would mean fixing the same quiz bugs in two places.
 
-Write with the clarity and flow of Martin Kleppmann — engaging, classic style, with smooth transitions between sections.
+Explain as a patient senior colleague would: plain words, a concrete case before the general rule, and each section starting from what the last one established.
+
+The idea of an interactive HTML explanation of a diff, with quizzes, comes from [Geoffrey Litt](https://gist.github.com/geoffreylitt/a29df1b5f9865506e8952488eac3d524).
 
 ## When to use this vs. calling mayo-interactive-understanding-html directly
 
