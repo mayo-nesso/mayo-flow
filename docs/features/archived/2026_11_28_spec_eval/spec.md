@@ -1,8 +1,8 @@
 # Spec eval
 
-**Status:** suite built, smoke run and n=3 done (2026-11-29). Parent spec:
+**Status:** done. **Completed:** 2026-11-29. Parent spec:
 `docs/features/2026_11_18_skill_evals/spec.md`. Decisions:
-`docs/features/2026_11_28_spec_eval/grill.md`.
+`docs/features/archived/2026_11_28_spec_eval/grill.md`.
 
 ## Goal
 
