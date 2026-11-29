@@ -31,7 +31,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from evals import judge, mutant as mutant_mod, record, recheck, snapshot
-from evals.checks import fact_checks, run_checks
+from evals.checks import CASE_TRACE_KEYS, fact_checks, run_checks
 from evals.claude_env import claude_env
 from evals.report import load_results, render_report
 from evals.skillref import WORKING_TREE
@@ -330,9 +330,7 @@ def run_trial(*, name, case, suite, suite_hash, trial, evals_dir, repo_root,
         trace, checks, check_error, observed = {}, {}, None, {}
         try:
             trace = parse_trace(trace_path)
-            for key in ("agent_roles", "prompt_rules", "parallel_wave",
-                        "wave_two", "reply_names_gap", "mutation_proof"):
-                # read by the delegate checks
+            for key in CASE_TRACE_KEYS:  # read by the delegate checks
                 if key in case:
                     trace[key] = case[key]
         except Exception as e:  # noqa: BLE001

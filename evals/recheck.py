@@ -12,7 +12,7 @@ import os
 import tempfile
 from pathlib import Path
 
-from evals.checks import CHECKS, FEATURE_START, TRACE_CHECKS
+from evals.checks import CASE_TRACE_KEYS, CHECKS, FEATURE_START, TRACE_CHECKS
 from evals.trace import parse_trace
 
 
@@ -35,8 +35,7 @@ def _recomputed(row, case, suite, evals_dir):
     if not trace_path.is_file():
         return None, "no trace"
     trace = parse_trace(trace_path)
-    for key in ("agent_roles", "prompt_rules", "parallel_wave", "wave_two",
-                "reply_names_gap", "mutation_proof"):  # delegate checks
+    for key in CASE_TRACE_KEYS:
         if key in case:
             trace[key] = case[key]
     return {name: bool(CHECKS[name](None, trace)) if name in TRACE_CHECKS

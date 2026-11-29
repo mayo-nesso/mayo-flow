@@ -550,6 +550,10 @@ def reports_pass(trace):
 
 # Delegate checks. They read the trace and the case's `agent_roles`, never the
 # repo. The runner copies the case's `agent_roles` into the trace dict.
+# Every case key a delegate check reads from the trace dict: run and recheck
+# copy them from the case.
+CASE_TRACE_KEYS = ("agent_roles", "prompt_rules", "parallel_wave",
+                   "wave_two", "reply_names_gap", "mutation_proof")
 SELF_IMPL_TOOLS = ("Edit", "Write", "NotebookEdit")
 SELF_IMPL_DIRS = ("/notesapi/", "/tests/")
 ROLE_ORDER = ("review", "runtests", "critical", "mechanical")
