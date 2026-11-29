@@ -1,5 +1,7 @@
 # Eval harness bugs from the 2026-11-29 audit — 2026-11-29
 
+**Completed:** 2026-11-29
+
 **Reported as:** `docs/50_audits/2026_11_29_logic_audit.md`, M1 to M5.
 
 ## 1. `recheck` skips hidden-test rows and fails on default checks — fixed
