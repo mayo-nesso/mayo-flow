@@ -1,5 +1,7 @@
 # `mayo-flow-spec` does not link `design.md` — 2026-11-29
 
+**Completed:** 2026-11-29
+
 **Reported as:** spec eval, `design-brief` case, n=3. One skill trial used the
 exact string of `design.md` and named the file in its reply, but `spec.md` had
 no mention of it. See
