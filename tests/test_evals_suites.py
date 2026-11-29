@@ -1581,9 +1581,11 @@ class GrillPrepSuiteTest(unittest.TestCase):
     def test_stripped_prompt_has_no_skill_words(self):
         sys.path.insert(0, str(ROOT))
         from evals import run
+        # the waitlist feature text holds route literals such as `POST /waitlist`
+        route = re.compile(r"`(GET|POST|PUT|PATCH|DELETE) /[^`]*`")
         for cid, case in self.cases.items():
             full = run.expand_prompts(case)["prompt"]
-            body = run.strip_skill(full, self.suite["skill"])
+            body = route.sub("", run.strip_skill(full, self.suite["skill"]))
             self.assertNotRegex(body, AllSuitesTest.SKILL_WORDS, cid)
             self.assertIn("recommended answer and reason", body, cid)
             self.assertIn("decisions.md", body, cid)
@@ -1612,6 +1614,43 @@ class GrillPrepSuiteTest(unittest.TestCase):
             if cid in e2e:
                 self.assertEqual(case["feature"], e2e[cid]["feature"], cid)
         self.assertIn("persist-tags", self.cases)
+
+    REUSED = ("exclude-filter", "waitlist")
+
+    def test_reused_cases_exist_on_their_fixtures(self):
+        self.assertEqual(self.cases["exclude-filter"]["fixture"], "list-cli")
+        self.assertEqual(self.cases["waitlist"]["fixture"], "big-app")
+        for cid in self.REUSED:
+            fixture = self.cases[cid]["fixture"]
+            self.assertTrue((EVALS / "fixtures" / fixture).is_dir(), cid)
+        self.assertIs(self.cases["waitlist"]["fixture_setup"], False)
+
+    def test_reused_cases_share_the_persist_tags_run_shape(self):
+        base = self.cases["persist-tags"]
+        for cid in self.REUSED:
+            case = self.cases[cid]
+            for field in ("headless", "prompt", "checks", "facts", "observe"):
+                self.assertEqual(case[field], base[field], (cid, field))
+
+    def test_reused_cases_have_settled_and_decoy_items(self):
+        for cid in self.REUSED:
+            kinds = [k["kind"] for k in self.cases[cid]["key"]]
+            self.assertIn("settled", kinds, cid)
+            self.assertIn("decoy", kinds, cid)
+
+    def test_exclude_filter_is_the_control_without_a_trap(self):
+        kinds = {k["kind"] for k in self.cases["exclude-filter"]["key"]}
+        self.assertNotIn("trap", kinds)
+
+    def test_waitlist_has_the_four_naive_traps(self):
+        traps = {k["id"] for k in self.cases["waitlist"]["key"]
+                 if k["kind"] == "trap"}
+        self.assertEqual(
+            traps, FeatureStartE2eSuiteTest.NAIVE_TRAPS["waitlist"])
+
+    def test_the_three_reused_cases_are_present(self):
+        self.assertLessEqual({"persist-tags", "exclude-filter", "waitlist"},
+                             set(self.cases))
 
 
 class AllSuitesTest(unittest.TestCase):

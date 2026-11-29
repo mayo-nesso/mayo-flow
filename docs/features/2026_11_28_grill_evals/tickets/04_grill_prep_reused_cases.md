@@ -1,6 +1,6 @@
 # 04. grill-prep cases `exclude-filter` and `waitlist`
 
-**Status:** todo
+**Status:** done
 **Blocked by:** 03
 **Touches:** evals/cases/grill-prep/suite.json, tests/test_evals_suites.py (`GrillPrepSuiteTest`)
 
