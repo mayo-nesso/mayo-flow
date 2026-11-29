@@ -1,7 +1,7 @@
 ---
 name: mayo-flow-store-preflight
 description: "Check a built iOS .ipa or Android .aab before upload to App Store Connect / Google Play, plus a manual review-guideline checklist. Use before every store upload, when the user says \"preflight\" or \"validate the ipa/aab\", or after a store rejection. Not for building the app."
-version: 1.6.0
+version: 1.6.1
 ---
 
 # Store pre-submission preflight

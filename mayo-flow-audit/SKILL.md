@@ -1,7 +1,7 @@
 ---
 name: mayo-flow-audit
 description: "Run a periodic audit across security, performance, code quality, patterns, process, data integrity, legal/platform exposure and UI, writing dated reports to the audits folder. Use when the user asks for an audit or accepts one proposed by mayo-flow-branch-finish. Not for reviewing a single diff."
-version: 1.5.5
+version: 1.5.6
 ---
 
 # Run a periodic audit

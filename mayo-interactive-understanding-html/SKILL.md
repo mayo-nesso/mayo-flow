@@ -1,7 +1,7 @@
 ---
 name: mayo-interactive-understanding-html
 description: Create a rich, self-contained, dark-mode interactive HTML page that teaches the user to understand whatever they just asked about — a problem, a piece of code, a feature, a bug, a concept, a design decision, or a code change already investigated by the explain-diff-html skill. Content sections unlock in order, each gated by a 3-question quiz. Use when the user wants to genuinely understand and retain something, not just get an explanation in chat.
-version: 1.4.2
+version: 1.4.3
 ---
 
 # Mayo Interactive Understanding HTML
@@ -10,7 +10,7 @@ Produce a single long-form HTML page that teaches a reader whatever they just as
 
 **If the target is a diff, branch, or pull request**, run the `explain-diff-html` skill first — it owns the diff-specific investigation (resolving the real base ref, comparing before/after behavior, ordering the narrative by concept). That skill's workflow ends by handing its narrative to this one; pick up from step 4 below using that narrative instead of redoing the investigation.
 
-Write with the clarity and flow of Martin Kleppmann — engaging, classic style, smooth transitions, one idea building on the previous one.
+Explain as a patient senior colleague would: plain words, a concrete case before the general rule, one idea building on the previous one.
 
 ## Language
 
@@ -62,7 +62,7 @@ Section `html` fields are raw HTML you write directly — the renderer inserts t
 - `.callout` / `.callout.warn` / `.callout.ok` for definitions, invariants, and edge cases.
 - plain `<table>` for comparisons.
 
-Use a small, reusable set of these patterns rather than one-off ornamental markup — reuse the same one or two diagram families throughout a page. Never use ASCII diagrams. Label arrows and include example values whenever a diagram describes data or state moving. Add a caption or accessible text so the explanation doesn't depend on visual inspection alone.
+Pick few of these patterns and repeat them, so the reader learns each one once; do not invent markup for a single use. Draw with these classes, not with text characters. When something moves between boxes, say what moves and show a sample value. Add a caption or accessible text so the explanation doesn't depend on visual inspection alone.
 
 ## Glossary section (mandatory, right after Intuition)
 

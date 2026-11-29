@@ -14,6 +14,16 @@ references them. Spec-first, branch-per-feature, TDD, Conventional Commits.
 `~/.claude/skills/mayo-flow-*`, `~/.claude/skills/mayo-interactive-understanding-html` and `~/.claude/CLAUDE.md` are symlinks into
 this repo, so Claude Code reads what is versioned here.
 
+## Before you use it
+
+These skills tell an agent to run shell commands, create and merge branches,
+and move or delete files in your project. Read a skill before you install it.
+
+The eval runner (`evals/`) starts real `claude` runs that cost money. They may
+use `Bash` without limits and inherit your environment variables, and the
+harness then runs code the model wrote. There is no sandbox: run it only on a
+machine and account where that is acceptable.
+
 ## Install
 
 Clone the repo, then link the skills (from the repo root):
@@ -128,3 +138,10 @@ git log -p -- mayo-flow-grill/
 
 `archify*` and `synced/` live in
 `~/.claude/skills/` but are managed elsewhere.
+
+## License
+
+MIT, see `LICENSE`. Adapted material is listed in `THIRD_PARTY_NOTICES.md`.
+
+This is an unofficial personal project. It is not affiliated with or endorsed
+by Anthropic, Apple, Google or Unity. Their names belong to their owners.

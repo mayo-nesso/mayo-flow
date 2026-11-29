@@ -2,6 +2,8 @@
 
 Guidelines to reduce common LLM coding mistakes. Merge with project-specific instructions.
 Bias toward caution over speed. Use judgment on trivial tasks.
+Sections 1-4 are adapted from
+<https://github.com/multica-ai/andrej-karpathy-skills>.
 
 Repo-facing artifacts — commit messages, code comments, docs, PR/issue text
 — are always written in English, regardless of what language the
