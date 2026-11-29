@@ -1,7 +1,7 @@
 ---
 name: mayo-flow-feature-start
 description: "Start a feature spec-first: feature/<slug> branch, grill, spec, then tickets. Use when the user wants to start, plan or spec a new feature. Not for bug fixes (use mayo-flow-fix-start) or chores."
-version: 1.3.2
+version: 1.3.3
 ---
 
 # Start a new feature

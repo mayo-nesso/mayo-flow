@@ -1,7 +1,7 @@
 ---
 name: mayo-interactive-understanding-html
 description: Create a rich, self-contained, dark-mode interactive HTML page that teaches the user to understand whatever they just asked about — a problem, a piece of code, a feature, a bug, a concept, a design decision, or a code change already investigated by the explain-diff-html skill. Content sections unlock in order, each gated by a 3-question quiz. Use when the user wants to genuinely understand and retain something, not just get an explanation in chat.
-version: 1.4.3
+version: 1.4.4
 ---
 
 # Mayo Interactive Understanding HTML
