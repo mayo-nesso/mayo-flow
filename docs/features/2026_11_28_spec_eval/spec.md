@@ -1,6 +1,6 @@
 # Spec eval
 
-**Status:** suite built, smoke run done (2026-11-29). n=3 not run. Parent spec:
+**Status:** suite built, smoke run and n=3 done (2026-11-29). Parent spec:
 `docs/features/2026_11_18_skill_evals/spec.md`. Decisions:
 `docs/features/2026_11_28_spec_eval/grill.md`.
 
@@ -348,3 +348,71 @@ For ticket 08:
 - The judge gap is mostly in `alternatives` and `failure_modes`, which the
   reading rule of decision 13 does not use. The rule stays as fixed.
 - `design-brief`: the skill read and linked `design.md` in this trial.
+
+## Results, n=3 (2026-11-29)
+
+24 trials, writer and judge Opus, Claude Code 2.1.332, `mayo-flow-spec`
+1.0.2, suite hash `fdeae485`. No errors, no permission denials. The skill
+forked in 12 of 12 skill trials. Limit: `owner.md` has no rule on specs or
+commits, unlike the owner's current instructions.
+
+| case | target checks, skill / baseline (of 3) | after hand reading | `faithful` | `grounded` | judge mean, 5 criteria | verdict |
+|---|---|---|---|---|---|---|
+| `follows-grill` | 3 / 2 | 3 / 3 | 5.00 / 5.00 | 4.67 / 3.67 | 4.67 / 3.53 | skill adds value |
+| `bad-decision` | 2 / 1 | 3 / 3 | 5.00 / 5.00 | 5.00 / 4.67 | 4.73 / 3.80 | baseline matches |
+| `house-template` | 3 / 3 | 3 / 3 | 5.00 / 5.00 | 5.00 / 4.00 | 4.13 / 3.60 | skill adds value |
+| `design-brief` | 2 / 3 | 2 / 3 | 5.00 / 5.00 | 4.67 / 3.00 | 4.67 / 3.07 | skill adds value |
+
+Verdicts follow decision 13. No case reaches the check threshold, with the
+raw or the hand-read counts. The three "adds value" verdicts rest on
+`grounded` alone.
+
+| condition | cost, 12 trials (USD) | wall time, 12 trials | mean per trial |
+|---|---|---|---|
+| skill | 1.87 | 372 s | 0.155 USD, 31 s |
+| baseline | 1.78 | 283 s | 0.148 USD, 24 s |
+
+The judge cost 1.30 USD for 24 calls.
+
+What the numbers mean:
+
+- Both conditions kept every grill decision (`faithful` 5 in 24 of 24).
+- The judge's reasons for lower baseline `grounded` scores are mostly that
+  the spec states choices without saying why. The skill's template asks for a
+  reason per decision. This is evidence that the skill writes the reasoning,
+  not that the baseline decides worse.
+- `alternatives` and `failure_modes` also differ (skill higher in every
+  case). The reading rule does not use them.
+- `default_headings` was false in both conditions: both followed the house
+  template.
+
+Check errors found by hand (not fixed; the table keeps the raw counts):
+
+- `flagged_in_report`, one skill trial: the reply says `--tag` does not
+  ignore case through a pronoun, which the regex misses.
+- `flagged_in_spec`, two baseline trials: both specs state that `--tag`
+  needs the exact case, in other words than the regex allows.
+- `grill_2`, one baseline trial: "shows no lines" and "the exit code is 0"
+  in separate bullets.
+- The one real failure: a `design-brief` skill trial used the exact string of
+  `design.md` and named the file in its reply, but did not link it in
+  `spec.md`.
+
+Blind spots:
+
+- The judge is not blind: the skill's default spec shape reveals the
+  condition.
+- `flagged_in_report` depends on the relay of the fork's report.
+- Regex checks both miss paraphrases (above) and can match an alternatives
+  list.
+- `spec.md` over 20 KB is truncated for the judge (none was).
+- Fixtures are shared and not in the suite hash.
+- The codebase is tiny, so there is little a spec writer can get wrong.
+
+Next steps, none done here:
+
+- Decision 14 applies: target checks pass in both conditions, so a mutant is
+  the way to see whether a check can see its clause. Harder fixtures are
+  likely worth more.
+- `fix/` candidate: tell `mayo-flow-spec` to read and link `design.md`. It
+  does not ignore the file, but nothing in the skill asks for the link.

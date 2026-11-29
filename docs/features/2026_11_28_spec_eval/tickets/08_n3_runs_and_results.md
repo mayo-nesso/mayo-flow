@@ -1,8 +1,10 @@
 # 08. n=3 per condition and results
 
-**Status:** todo
+**Status:** done
 **Blocked by:** 07
 **Touches:** evals/results/, docs/features/2026_11_28_spec_eval/spec.md
+
+**Owner OK:** 2026-11-29, n=3, capped at USD 2 per trial.
 
 ## Behavior
 
