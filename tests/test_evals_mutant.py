@@ -194,17 +194,15 @@ class ScenarioTest(unittest.TestCase):
     def test_owner_keeps_the_general_rules_and_drops_the_personal_ones(self):
         text = (ROOT / "evals" / "claude-md" / "owner.md").read_text()
         self.assertTrue(text.splitlines()[0].startswith("Trimmed copy"))
-        for kept in ("## 1. Think Before Coding", "## 2. Simplicity First",
-                     "## 3. Surgical Changes", "## 4. Goal-Driven Execution",
-                     "## 6. Writing Style for Files and Artifacts",
-                     "If you write 200 lines and it could be 50, rewrite it."):
-            with self.subTest(kept=kept):
-                self.assertIn(kept, text)
-        body = text.split("\n", 1)[1]  # the first line names what it removed
-        for gone in ("mayo", "Unity", "@"):
-            with self.subTest(gone=gone):
-                self.assertNotIn(gone, body)
-        self.assertNotIn("mayo", text)
+        self.assertIn("If you write 200 lines and it could be 50, rewrite it.",
+                      text)
+        # exactly the general sections: the personal ones (5 and 7) are gone
+        self.assertEqual(
+            [l for l in text.splitlines() if l.startswith("## ")],
+            ["## 1. Think Before Coding", "## 2. Simplicity First",
+             "## 3. Surgical Changes", "## 4. Goal-Driven Execution",
+             "## 6. Writing Style for Files and Artifacts"])
+        self.assertNotIn("@", text)  # no email address or handle
 
     def test_only_the_delegate_and_spec_suites_set_a_scenario_owner(self):
         for path in sorted((ROOT / "evals" / "cases").glob("*/suite.json")):
