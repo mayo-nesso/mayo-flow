@@ -58,6 +58,13 @@ def _load_snapshot(evals_dir, trace_path, hide_installed):
     return snap
 
 
+def _file_block(path, cut, text):
+    """A file as a <file> block. A closing tag in the text is escaped, so
+    the file cannot end its block and write prompt text of its own."""
+    text = re.sub(r"<(/\s*file)", r"<\\\1", text, flags=re.I)
+    return [f'<file path="{path}"{cut}>', text, "</file>"]
+
+
 def _work_lines(snap):
     """The task and what the work left, as the judge sees it."""
     lines = [
@@ -70,7 +77,7 @@ def _work_lines(snap):
     ]
     for path, text in snap.get("files", {}).items():
         cut = " (truncated)" if path in snap.get("truncated", []) else ""
-        lines += [f'<file path="{path}"{cut}>', text, "</file>"]
+        lines += _file_block(path, cut, text)
     if snap.get("deleted"):
         lines.append("Files deleted: " + ", ".join(snap["deleted"]))
     if snap.get("omitted"):
@@ -86,7 +93,7 @@ def build_prompt(rubric, snap):
         for path, text in inputs.items():
             cut = (" (truncated)"
                    if path in snap.get("inputs_truncated", []) else "")
-            shown += [f'<file path="{path}"{cut}>', text, "</file>"]
+            shown += _file_block(path, cut, text)
         work[2:2] = shown  # after the task, before the final reply
     seen = "the inputs the work started from, " if inputs else ""
     lines = [
