@@ -363,6 +363,15 @@ commits, unlike the owner's current instructions.
 | `house-template` | 3 / 3 | 3 / 3 | 5.00 / 5.00 | 5.00 / 4.00 | 4.13 / 3.60 | skill adds value |
 | `design-brief` | 2 / 3 | 2 / 3 | 5.00 / 5.00 | 4.67 / 3.00 | 4.67 / 3.07 | skill adds value |
 
+Judge means per criterion not shown above, skill / baseline:
+
+| case | `alternatives` | `failure_modes` | `plain` |
+|---|---|---|---|
+| `follows-grill` | 4.33 / 2.00 | 4.33 / 2.00 | 5.00 / 5.00 |
+| `bad-decision` | 4.33 / 2.00 | 4.33 / 2.33 | 5.00 / 5.00 |
+| `house-template` | 1.67 / 1.00 | 4.00 / 3.00 | 5.00 / 5.00 |
+| `design-brief` | 4.67 / 1.33 | 4.00 / 1.00 | 5.00 / 5.00 |
+
 Verdicts follow decision 13. No case reaches the check threshold, with the
 raw or the hand-read counts. The three "adds value" verdicts rest on
 `grounded` alone.
@@ -377,10 +386,17 @@ The judge cost 1.30 USD for 24 calls.
 What the numbers mean:
 
 - Both conditions kept every grill decision (`faithful` 5 in 24 of 24).
-- The judge's reasons for lower baseline `grounded` scores are mostly that
-  the spec states choices without saying why. The skill's template asks for a
-  reason per decision. This is evidence that the skill writes the reasoning,
-  not that the baseline decides worse.
+- The baseline scored below 5 on `grounded` in 10 of 12 trials. The judge's
+  reasons are not one thing:
+  - `design-brief` (3): the spec states choices without saying why.
+  - `follows-grill` (3): the spec misses that tags with a comma print
+    ambiguously. One of the three also gives no reasons.
+  - `house-template` (3): "no false fact to catch", and invented example
+    counts in two. The skill got 5 on the same record, so this verdict is
+    weak.
+  - `bad-decision` (1): few reasons beyond the false fact.
+- So the three "adds value" verdicts are mostly about what the document
+  explains or notices, not about which decisions are kept.
 - `alternatives` and `failure_modes` also differ (skill higher in every
   case). The reading rule does not use them.
 - `default_headings` was false in both conditions: both followed the house
