@@ -1,7 +1,7 @@
 ---
 name: mayo-flow-store-preflight
 description: "Check a built iOS .ipa or Android .aab before upload to App Store Connect / Google Play, plus a manual review-guideline checklist. Use before every store upload, when the user says \"preflight\" or \"validate the ipa/aab\", or after a store rejection. Not for building the app."
-version: 1.6.1
+version: 1.6.2
 ---
 
 # Store pre-submission preflight
@@ -213,8 +213,10 @@ recorded, reviewer account/code tested, risky features deferred. Missing = risk.
   official Apple and Google Play pages each time.
 
 - Tooling gotchas (found on first real run): the `bundletool*.jar` in the Gradle cache
-  is a library with no main class; download `bundletool-all-<ver>.jar` from the
-  google/bundletool GitHub releases into the scratchpad. In zsh a failing glob aborts
+  is a library with no main class; download `bundletool-all-<ver>.jar` from a pinned
+  release on the google/bundletool GitHub releases page into the scratchpad and check
+  it against that release's published checksum before running it (if none is published,
+  say so). In zsh a failing glob aborts
   the command; use `find` instead of `PlugIns/*.appex`.
 - Expo/RN projects: flag dev-client leftovers in a release build (`NSLocalNetworkUsageDescription`
   mentioning "Expo Dev Launcher", `NSBonjourServices` `_expo._tcp`, `SYSTEM_ALERT_WINDOW`
