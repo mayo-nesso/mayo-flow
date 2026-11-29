@@ -124,6 +124,18 @@ class SnapshotTest(unittest.TestCase):
         self.assertEqual(s["truncated"], ["a.txt", "b.txt"])
         self.assertEqual(s["omitted"], ["c.txt"])
 
+    def test_files_exactly_at_the_caps_are_kept_whole(self):
+        write(self.repo, "a.txt", "a" * 30)
+        write(self.repo, "b.txt", "b" * 30)
+        s = self.snap(max_file=30, max_total=60)
+        self.assertEqual(s["files"], {"a.txt": "a" * 30, "b.txt": "b" * 30})
+        self.assertEqual((s["truncated"], s["omitted"]), ([], []))
+
+    def test_an_input_exactly_at_the_cap_is_not_truncated(self):
+        s = self.snap(inputs=["app.py"], max_file=len("print(1)\n"))
+        self.assertEqual(s["inputs"], {"app.py": "print(1)\n"})
+        self.assertEqual(s["inputs_truncated"], [])
+
     def test_inputs_are_read_at_the_base_commit(self):
         write(self.repo, "app.py", "print(2)\n")
         git(self.repo, "commit", "-am", "feat: change app")
