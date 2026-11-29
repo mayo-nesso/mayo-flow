@@ -25,7 +25,7 @@ there.
 - Security 11: a file's text must not be able to close its `<file>` block in
   the judge prompt.
 
-## B. Skills and docs — open
+## B. Skills and docs — fixed
 
 - Logic L7: `CLAUDE.md` names `docs/10_features/` as the default.
 - Logic L8: one rule for branching off a parent feature: ask in
