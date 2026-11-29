@@ -86,6 +86,22 @@ class SnapshotTest(unittest.TestCase):
         self.assertEqual(s["deleted"], ["app.py", "same.txt"])
         self.assertEqual(s["files"], {"moved.txt": "unchanged\n"})
 
+    def test_does_not_follow_links_out_of_the_repo(self):
+        with tempfile.TemporaryDirectory() as outside:
+            secret = Path(outside) / "secret.txt"
+            secret.write_text("outside text\n")
+            write(self.repo, "lib/inner.txt", "inner\n")
+            git(self.repo, "add", "-A")
+            git(self.repo, "commit", "-m", "chore: add lib")
+            self.base = git(self.repo, "rev-parse", "HEAD")
+            (self.repo / "notes.md").symlink_to(secret)  # untracked link
+            # a tracked folder replaced by a link to a folder outside
+            (Path(outside) / "inner.txt").write_text("outside text\n")
+            (self.repo / "lib" / "inner.txt").unlink()
+            (self.repo / "lib").rmdir()
+            (self.repo / "lib").symlink_to(outside)
+            self.assertEqual(self.snap()["files"], {})
+
     def test_records_prompt_result_branch_and_commits(self):
         git(self.repo, "checkout", "-b", "fix/y")
         write(self.repo, "a.md", "a\n")
