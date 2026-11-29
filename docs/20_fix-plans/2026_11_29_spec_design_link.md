@@ -5,7 +5,7 @@ exact string of `design.md` and named the file in its reply, but `spec.md` had
 no mention of it. See
 `docs/features/archived/2026_11_28_spec_eval/spec.md`.
 
-## 1. The skill never asks for the design brief — open
+## 1. The skill never asks for the design brief — fixed in the skill text, eval not rerun
 
 **Files:** `mayo-flow-spec/SKILL.md` (section 1, "Read")
 
