@@ -6,6 +6,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -187,6 +188,44 @@ class RecheckTest(unittest.TestCase):
         summary = self.recheck()
         self.assertEqual(self.rows()[1], judge)
         self.assertEqual(summary["skipped"], [])
+
+    def test_leaves_decisions_rows_alone(self):
+        line = {"kind": "decisions", "trace_path": "x",
+                "decisions": {"d1": {"label": "silent", "reason": "r"}}}
+        self.store(self.row("c1", {"tree_clean": True, "reports_pass": False,
+                                   "result_success": True},
+                            text="passed"), line)
+        summary = self.recheck()
+        self.assertEqual(self.rows()[1], line)
+        self.assertEqual((summary["rechecked"], summary["skipped"]), (1, []))
+
+    def test_a_row_with_an_error_stays_failed(self):
+        # a timed-out trial whose reply checks all turn true on recheck
+        self.store(self.row("c2", {"reports_pass": False,
+                                   "proposes_audit": True},
+                            text="All passed. An audit is due.",
+                            error="timeout after 900s"))
+        self.recheck()
+        (r,) = self.rows()
+        self.assertTrue(all(r["checks"].values()))
+        self.assertFalse(r["passed"])
+
+    def test_copies_every_case_key_the_delegate_checks_read(self):
+        keys = {"agent_roles": {"critical": "x"}, "prompt_rules": {"r": "x"},
+                "parallel_wave": ["x"], "wave_two": ["x"],
+                "reply_names_gap": "x", "mutation_proof": "x"}
+        self.set_suite({"skill": "s", "fixture": "f", "cases": [
+            {"id": "c1", "prompt": "/s x", "checks": ["result_success"],
+             **keys}]})
+        self.store(self.row("c1", {"result_success": False}, text="x"))
+        seen = {}
+
+        def spy(repo, trace):
+            seen.update(trace)
+            return True
+        with mock.patch.dict("evals.recheck.CHECKS", {"result_success": spy}):
+            self.recheck()
+        self.assertEqual({k: seen.get(k) for k in keys}, keys)
 
     def test_cli_prints_a_summary(self):
         self.store(self.row("c1", {"tree_clean": True, "reports_pass": False,
