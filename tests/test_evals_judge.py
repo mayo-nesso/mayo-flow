@@ -115,6 +115,8 @@ class ParseTest(unittest.TestCase):
                     json.dumps({"goal": {"score": 4, "reason": "r"}}),
                     json.dumps({"goal": {"score": 6, "reason": "r"},
                                 "plan": {"score": 2, "reason": "r"}}),
+                    json.dumps({"goal": {"score": 0, "reason": "r"},
+                                "plan": {"score": 2, "reason": "r"}}),
                     json.dumps({"goal": {"score": "4", "reason": "r"},
                                 "plan": {"score": 2, "reason": "r"}}),
                     json.dumps({"goal": {"score": True, "reason": "r"},
