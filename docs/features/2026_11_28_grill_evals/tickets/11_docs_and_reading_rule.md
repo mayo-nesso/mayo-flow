@@ -1,6 +1,6 @@
 # 11. Docs and the reading rule
 
-**Status:** todo
+**Status:** done
 **Blocked by:** 04, 06, 10
 **Touches:** README.md (Evals section), docs/features/2026_11_18_skill_evals/spec.md
 
