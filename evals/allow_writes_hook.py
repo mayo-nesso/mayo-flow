@@ -8,7 +8,8 @@ acceptEdits mode a Write there still prompts, allow rules in settings or
 --allowed-tools do not pre-approve it, and `claude -p` denies the prompt.
 A PermissionRequest hook runs in -p mode too and may answer that prompt.
 This one answers "allow" only for a Write or Edit whose resolved path is one
-of the named paths, or a Bash command whose `rm` segments remove only those; for anything else it prints nothing, so Claude Code
+of the named paths, or a Bash command whose every segment is an `rm` of
+those only; for anything else it prints nothing, so Claude Code
 denies the call as before and records it in permission_denials.
 """
 import json
@@ -22,16 +23,19 @@ SEGMENT_SPLIT = re.compile(r"&&|\|\||[;|\n]")
 
 
 def _rm_targets(command):
-    """Targets of every `rm` segment in a shell command, or None when a
-    segment cannot be parsed. [] means the command removes nothing."""
+    """Targets of a shell command made of `rm` segments only, or None when a
+    segment is anything else or cannot be parsed."""
     targets = []
     for segment in SEGMENT_SPLIT.split(command):
         try:
             words = shlex.split(segment)
         except ValueError:
             return None
-        if words[:1] == ["rm"]:
-            targets += [w for w in words[1:] if not w.startswith("-")]
+        if not words:
+            continue
+        if words[0] != "rm":
+            return None
+        targets += [w for w in words[1:] if not w.startswith("-")]
     return targets
 
 
