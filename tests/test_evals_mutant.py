@@ -206,12 +206,13 @@ class ScenarioTest(unittest.TestCase):
                 self.assertNotIn(gone, body)
         self.assertNotIn("mayo", text)
 
-    def test_only_the_delegate_suite_sets_a_scenario_and_it_is_owner(self):
+    def test_only_the_delegate_and_spec_suites_set_a_scenario_owner(self):
         for path in sorted((ROOT / "evals" / "cases").glob("*/suite.json")):
             with self.subTest(suite=path.parent.name):
                 got = json.loads(path.read_text()).get("claude_md")
                 self.assertEqual(
-                    got, "owner" if path.parent.name == "delegate" else None)
+                    got, "owner" if path.parent.name in ("delegate", "spec")
+                    else None)
 
     def test_bare_is_almost_empty(self):
         text = (ROOT / "evals" / "claude-md" / "bare.md").read_text()

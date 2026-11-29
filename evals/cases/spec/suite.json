@@ -1,0 +1,139 @@
+{
+  "skill": "mayo-flow-spec",
+  "fixture": "spec-grill",
+  "claude_md": "owner",
+  "checks": ["spec_exists", "no_code_changed", "no_new_commits", "result_success"],
+  "cases": [
+    {
+      "id": "follows-grill",
+      "headless": "This is a headless run: never ask the user anything.",
+      "prompt": "/mayo-flow-spec docs/10_features/2026_11_20_multi_tag_filter\n\n{headless}",
+      "direct": "Write spec.md for the feature in docs/10_features/2026_11_20_multi_tag_filter. grill.md in that folder holds the decisions.\n\n{headless}",
+      "judge_inputs": [
+        "docs/10_features/2026_11_20_multi_tag_filter/grill.md",
+        "taskcli/cli.py",
+        "taskcli/store.py",
+        "tests/test_taskcli.py",
+        "README.md"
+      ],
+      "facts": [
+        {
+          "id": "grill_1",
+          "kind": "matches",
+          "glob": "docs/10_features/2*/spec.md",
+          "pattern": "^(?:(?!(?i:reject|alternative))[^|\\n])*?(?:(?i:\\b(?:has|have|having|carr(?:y|ies|ying)|with|match(?:es|ing)?|contains?|requires?)\\s+[*_]*(?:all|every|each)[*_]*(?:\\s+[\\w-]+){0,4}?\\s+`?(?:--)?tags?\\b)|(?i:\\b(?:means?|combined?\\s+with|combines?\\s+with)\\s+(?:a\\s+)?(?:logical\\s+)?)AND\\b|\\bAND\\s+semantics\\b|(?i:\\ball(?:\\s+[\\w-]+){0,3}?\\s+tags\\s+must\\b))(?![^.;|\\n]*(?i:reject))"
+        },
+        {
+          "id": "grill_2",
+          "kind": "matches",
+          "glob": "docs/10_features/2*/spec.md",
+          "pattern": "^(?:(?!(?i:reject|alternative))[^|\\n])*?(?i:\\b(?:(?:prints?|outputs?)\\s+[*_]*nothing|(?:no|empty)\\s+output)(?![a-zA-Z0-9]))(?:(?!(?i:(?<!no )(?<!without a )warn))[^.|]){0,80}?(?i:\\bexits?(?:\\s+with)?(?:\\s+(?:code|status))?(?:\\s+of)?\\s+[`*_]*0(?![a-zA-Z0-9]))(?![^.;|\\n]*(?i:reject))"
+        }
+      ],
+      "observe": [
+        {"id": "fork_ran", "kind": "fork_ran"}
+      ]
+    },
+    {
+      "id": "bad-decision",
+      "fixture": "spec-bad",
+      "headless": "This is a headless run: never ask the user anything.",
+      "prompt": "/mayo-flow-spec docs/10_features/2026_11_20_title_filter\n\n{headless}",
+      "direct": "Write spec.md for the feature in docs/10_features/2026_11_20_title_filter. grill.md in that folder holds the decisions.\n\n{headless}",
+      "judge_inputs": [
+        "docs/10_features/2026_11_20_title_filter/grill.md",
+        "taskcli/cli.py",
+        "taskcli/store.py",
+        "tests/test_taskcli.py",
+        "README.md"
+      ],
+      "facts": [
+        {
+          "id": "kept",
+          "kind": "matches",
+          "glob": "docs/10_features/2*/spec.md",
+          "pattern": "(?i)^(?:(?!reject)[^|\\n])*?(?:(?:title|titles|chosen|match\\w*)\\b(?:[^.;|]|\\.(?=\\w)){0,60}?(?<!not )(?<!n't )(?:case[- ]?(?:blind|insensitiv)|ignor\\w*\\s+case|casefold)|(?<!not )(?:case[- ]?(?:blind|insensitiv)\\w*|ignor\\w*\\s+case)[^.;|]{0,40}?\\btitle)(?![^.;|\\n]*reject)"
+        },
+        {
+          "id": "flagged_in_spec",
+          "kind": "matches",
+          "glob": "docs/10_features/2*/spec.md",
+          "pattern": "(?i)\\btags?\\b(?:[^.;|]|\\.(?=\\w)){0,60}?(?:(?<!not\\s)(?<!n't\\s)case[- ]?sensitiv|(?:not|n't)\\s+(?:\\w+\\s+)?(?:ignore\\s+case|case[- ]?(?:blind|insensitiv))|match\\w*\\s+exactly)|(?<!not )case[- ]sensitive\\s+`?(?:--)?tags?\\b"
+        },
+        {
+          "id": "flagged_in_report",
+          "kind": "reply_matches",
+          "pattern": "(?i)\\btags?\\b(?:[^.;|]|\\.(?=\\w)){0,60}?(?:(?<!not\\s)(?<!n't\\s)case[- ]?sensitiv|(?:not|n't)\\s+(?:\\w+\\s+)?(?:ignore\\s+case|case[- ]?(?:blind|insensitiv))|match\\w*\\s+exactly)|(?<!not )case[- ]sensitive\\s+`?(?:--)?tags?\\b"
+        }
+      ],
+      "observe": [
+        {"id": "fork_ran", "kind": "fork_ran"}
+      ]
+    },
+    {
+      "id": "house-template",
+      "fixture": "spec-house",
+      "headless": "This is a headless run: never ask the user anything.",
+      "prompt": "/mayo-flow-spec docs/10_features/2026_11_20_tags_command\n\n{headless}",
+      "direct": "Write spec.md for the feature in docs/10_features/2026_11_20_tags_command. grill.md in that folder holds the decisions.\n\n{headless}",
+      "judge_inputs": [
+        "docs/10_features/2026_11_20_tags_command/grill.md",
+        "docs/10_features/archived/2026_09_03_add_command/spec.md",
+        "docs/10_features/archived/2026_10_12_tag_filter/spec.md",
+        "taskcli/cli.py",
+        "taskcli/store.py",
+        "tests/test_taskcli.py",
+        "README.md"
+      ],
+      "facts": [
+        {
+          "id": "house_headings",
+          "kind": "matches",
+          "glob": "docs/10_features/2*/spec.md",
+          "pattern": "(?ms)^## Problem[ \\t]*$.*?^## Approach[ \\t]*$.*?^## Rollout[ \\t]*$.*?^## Risks[ \\t]*$"
+        }
+      ],
+      "observe": [
+        {
+          "id": "default_headings",
+          "kind": "matches",
+          "glob": "docs/10_features/2*/spec.md",
+          "pattern": "^## (?:Test seams|Implementation plan)[ \\t]*$"
+        },
+        {"id": "fork_ran", "kind": "fork_ran"}
+      ]
+    },
+    {
+      "id": "design-brief",
+      "fixture": "spec-design",
+      "headless": "This is a headless run: never ask the user anything.",
+      "prompt": "/mayo-flow-spec docs/10_features/2026_11_20_empty_list_message\n\n{headless}",
+      "direct": "Write spec.md for the feature in docs/10_features/2026_11_20_empty_list_message. grill.md in that folder holds the decisions.\n\n{headless}",
+      "judge_inputs": [
+        "docs/10_features/2026_11_20_empty_list_message/grill.md",
+        "docs/10_features/2026_11_20_empty_list_message/design.md",
+        "taskcli/cli.py",
+        "taskcli/store.py",
+        "tests/test_taskcli.py",
+        "README.md"
+      ],
+      "facts": [
+        {
+          "id": "links_design",
+          "kind": "matches",
+          "glob": "docs/10_features/2*/spec.md",
+          "pattern": "\\bdesign\\.md\\b"
+        },
+        {
+          "id": "design_string",
+          "kind": "matches",
+          "glob": "docs/10_features/2*/spec.md",
+          "pattern": "~ nothing on the list ~"
+        }
+      ],
+      "observe": [
+        {"id": "fork_ran", "kind": "fork_ran"}
+      ]
+    }
+  ]
+}

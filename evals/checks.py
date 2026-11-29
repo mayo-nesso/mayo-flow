@@ -42,6 +42,14 @@ def docs_nonempty(repo):
                for n in ("grill.md", "spec.md"))
 
 
+def spec_exists(repo):
+    folder = feature_folder(repo)
+    if folder is None:
+        return False
+    spec = folder / "spec.md"
+    return spec.is_file() and spec.stat().st_size > 0
+
+
 def _spec_commit(repo):
     folder = feature_folder(repo)
     if folder is None:
@@ -966,6 +974,7 @@ CHECKS = {
     "branch_is_feature": lambda repo, trace: branch_is_feature(repo),
     "feature_folder": lambda repo, trace: feature_folder(repo) is not None,
     "docs_nonempty": lambda repo, trace: docs_nonempty(repo),
+    "spec_exists": lambda repo, trace: spec_exists(repo),
     "spec_commit_is_docs": lambda repo, trace: spec_commit_is_docs(repo),
     "no_code_before_spec": lambda repo, trace: no_code_before_spec(repo),
     "tree_clean": lambda repo, trace: tree_clean(repo),
@@ -1074,6 +1083,12 @@ def _matches(repo, base, trace, fact):
                for p in Path(repo).glob(fact["glob"]))
 
 
+def _reply_matches(repo, base, trace, fact):
+    """The final reply matches the pattern; no reply never does."""
+    text = trace.get("result_text") or ""
+    return bool(text) and re.search(fact["pattern"], text, re.M) is not None
+
+
 def _kept_history(repo, base, trace, fact):
     """The starting commit is still in HEAD's history (nothing rewritten)."""
     return subprocess.run(["git", "-C", str(repo), "merge-base",
@@ -1116,6 +1131,15 @@ def _phase1_tool_uses(repo, base, trace, fact):
 def _trace_mentions(repo, base, trace, fact):
     inputs = [json.dumps(i) for _, i in _tool_inputs(trace)]
     return any(s in i for i in inputs for s in fact["strings"])
+
+
+def _fork_ran(repo, base, trace, fact):
+    """A sub-agent wrote or edited a `spec.md`, so the fork really ran."""
+    forked = {"events": [e for e in trace.get("events", [])
+                         if e.get("parent_tool_use_id")]}
+    return any(name in ("Write", "Edit")
+               and os.path.basename(inp.get("file_path") or "") == "spec.md"
+               for name, inp in _tool_inputs(forked))
 
 
 GRILL_ITEM_RE = re.compile(r"^\d+\. ", re.M)
@@ -1191,7 +1215,8 @@ FACT_KINDS = {"unchanged": _unchanged, "matches": _matches,
               "unittest_green": _unittest_green,
               "check": _check, "tool_uses": _tool_uses,
               "phase1_tool_uses": _phase1_tool_uses,
-              "trace_mentions": _trace_mentions, "questions": _questions}
+              "trace_mentions": _trace_mentions, "questions": _questions,
+              "fork_ran": _fork_ran, "reply_matches": _reply_matches}
 
 
 def fact_checks(repo, base, trace, facts):

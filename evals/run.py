@@ -307,6 +307,7 @@ def run_trial(*, name, case, suite, suite_hash, trial, evals_dir, repo_root,
         base = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"],
                               check=True, capture_output=True,
                               text=True).stdout.strip()
+        planted = mutant_mod.planted(repo) if hermetic else None
         if two_phase and condition not in ("floor", "baseline"):
             prepare = case["prepare"]
             p1_error = _invoke(_claude_cmd(
@@ -343,7 +344,9 @@ def run_trial(*, name, case, suite, suite_hash, trial, evals_dir, repo_root,
             snapshot.write_snapshot(
                 snapshot.snapshot_path(trace_path),
                 snapshot.take_snapshot(repo, base, prompt=task,
-                                       result_text=trace.get("result_text")))
+                                       result_text=trace.get("result_text"),
+                                       inputs=case.get("judge_inputs"),
+                                       planted=planted))
         except Exception as e:  # noqa: BLE001
             error = _join(error, f"snapshot failed: {e!r}")
         if check_error is None:

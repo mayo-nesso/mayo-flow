@@ -5,6 +5,10 @@ files new or changed vs the fixture's base commit (tracked, untracked and
 ignored alike, so excluded files such as .claude/handoff.md count), the
 branch, the commit subjects since the base, the task prompt and the final
 reply. Binary files are skipped; each file and the total are size-capped.
+Files in `planted` (path -> bytes the harness put there before the run) are
+left out unless the run changed them.
+It can also keep `inputs`: files as they were at the base commit, which the
+work started from (same per-file cap, outside the total).
 """
 import json
 import subprocess
@@ -19,8 +23,24 @@ def _git(repo, *args):
                           capture_output=True, text=True).stdout
 
 
-def take_snapshot(repo, base, *, prompt, result_text, max_file=MAX_FILE,
-                  max_total=MAX_TOTAL):
+def _inputs_at(repo, base, paths, max_file):
+    """The snapshot keys for `paths` as they were at the base commit."""
+    inputs, cut, missing = {}, [], []
+    for rel in paths:
+        r = subprocess.run(["git", "-C", str(repo), "cat-file", "blob",
+                            f"{base}:{rel}"], capture_output=True)
+        if r.returncode != 0:
+            missing.append(rel)
+            continue
+        inputs[rel] = r.stdout[:max_file].decode("utf-8", errors="ignore")
+        if len(r.stdout) > max_file:
+            cut.append(rel)
+    return {"inputs": inputs, "inputs_truncated": cut,
+            "inputs_missing": missing}
+
+
+def take_snapshot(repo, base, *, prompt, result_text, inputs=None,
+                  planted=None, max_file=MAX_FILE, max_total=MAX_TOTAL):
     repo = Path(repo)
     changed = _git(repo, "diff", "-z", "--name-only", base).split("\0")
     untracked = _git(repo, "ls-files", "-z", "--others").split("\0")
@@ -30,6 +50,8 @@ def take_snapshot(repo, base, *, prompt, result_text, max_file=MAX_FILE,
         if not path.is_file():
             continue
         data = path.read_bytes()
+        if planted and planted.get(rel) == data:
+            continue
         if b"\0" in data:
             continue
         try:
@@ -45,7 +67,7 @@ def take_snapshot(repo, base, *, prompt, result_text, max_file=MAX_FILE,
         files[rel] = data.decode("utf-8", errors="ignore")
         if cut:
             truncated.append(rel)
-    return {
+    snap = {
         "prompt": prompt,
         "result_text": result_text,
         "branch": _git(repo, "branch", "--show-current").strip(),
@@ -55,6 +77,9 @@ def take_snapshot(repo, base, *, prompt, result_text, max_file=MAX_FILE,
         "truncated": truncated,
         "omitted": omitted,
     }
+    if inputs:
+        snap.update(_inputs_at(repo, base, inputs, max_file))
+    return snap
 
 
 def snapshot_path(trace_path):

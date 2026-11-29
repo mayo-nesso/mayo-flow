@@ -48,15 +48,25 @@ def _work_lines(snap):
 
 
 def build_prompt(rubric, snap):
+    inputs = snap.get("inputs")
+    work = _work_lines(snap)
+    if inputs:
+        shown = ["", "# Inputs the work started from"]
+        for path, text in inputs.items():
+            cut = (" (truncated)"
+                   if path in snap.get("inputs_truncated", []) else "")
+            shown += [f'<file path="{path}"{cut}>', text, "</file>"]
+        work[2:2] = shown  # after the task, before the final reply
+    seen = "the inputs the work started from, " if inputs else ""
     lines = [
         "Score the work below against each criterion, from 1 (poor) to 5 "
-        "(excellent). Judge only what you can see: the task, the final "
+        f"(excellent). Judge only what you can see: the task, {seen}the final "
         "reply, the commits and the files the work created or changed.",
         'Reply with only a JSON object mapping each criterion id to '
         '{"score": <integer 1-5>, "reason": "<one line>"}.',
         "", "# Criteria",
         *(f"- {c['id']}: {c['text']}" for c in rubric["criteria"]),
-        "", *_work_lines(snap)]
+        "", *work]
     return "\n".join(lines) + "\n"
 
 

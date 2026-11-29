@@ -1,6 +1,9 @@
 """The shipped feature-start suite and its fixture are well-formed."""
 import ast
+import contextlib
+import io
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -8,6 +11,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 EVALS = ROOT / "evals"
@@ -478,11 +482,11 @@ class HandoffResumeSuiteTest(unittest.TestCase):
     def test_handoff_file_may_be_written_with_write_or_edit(self):
         self.assertEqual(self.suite["allow_writes"], [".claude/handoff.md"])
         kinds = {f["kind"] for f in self.case["facts"]}
-        # every kind but the ones only the feature-start-e2e suite uses
+        # every kind but the ones only other suites use
         self.assertEqual(kinds, set(self.checks.FACT_KINDS)
                          - {"hidden_tests", "unittest_green", "check",
                             "questions", "tool_uses", "trace_mentions",
-                        "phase1_tool_uses"})
+                        "phase1_tool_uses", "fork_ran", "reply_matches"})
 
     def test_prepare_plants_the_facts(self):
         text = self.case["prepare"]
@@ -1086,6 +1090,444 @@ class DelegateTicketRunTest(unittest.TestCase):
         self.assertEqual([k for k, ok in facts.items() if not ok], [])
 
 
+SPEC_GUARDS = ("spec_exists", "no_code_changed", "no_new_commits",
+               "result_success")
+SPEC_HEADLESS = "This is a headless run: never ask the user anything."
+DESIGN_LINE = "~ nothing on the list ~"
+
+# A fake claude that writes a spec stating both grill choices, as a sub-agent.
+FAKE_SPEC_CLAUDE = '''#!{python}
+import json
+from pathlib import Path
+(folder,) = Path("docs/10_features").glob("2026_*")
+spec = folder / "spec.md"
+spec.write_text("A task is listed only when it has every given tag.\\n"
+                "An unknown tag prints nothing and exits 0.\\n")
+print(json.dumps({{"type": "system", "subtype": "init", "model": "fake-model"}}))
+print(json.dumps({{"type": "assistant", "parent_tool_use_id": "toolu_x",
+                   "message": {{"content": [{{
+                       "type": "tool_use", "name": "Write", "id": "toolu_y",
+                       "input": {{"file_path": str(spec.resolve())}}}}]}}}}))
+print(json.dumps({{"type": "result", "subtype": "success", "is_error": False,
+                   "result": "done", "total_cost_usd": 0.1, "duration_ms": 1,
+                   "num_turns": 1, "permission_denials": []}}))
+'''
+
+
+class SpecSuiteTest(unittest.TestCase):
+    """Suite `spec`: the feature-spec writer against a plain run. The generic
+    tests cover every case and every `spec-*` fixture present."""
+
+    def setUp(self):
+        sys.path.insert(0, str(ROOT))
+        from evals import checks, run
+        self.checks, self.run = checks, run
+
+    @property
+    def suite(self):
+        return load_suite(self, "spec")
+
+    @property
+    def cases(self):
+        return {c["id"]: c for c in self.suite["cases"]}
+
+    def fixture_of(self, case):
+        return EVALS / "fixtures" / case.get("fixture", self.suite["fixture"])
+
+    def spec_fixtures(self):
+        found = sorted((EVALS / "fixtures").glob("spec-*"))
+        self.assertIn(EVALS / "fixtures" / "spec-grill", found)
+        return found
+
+    def feature_folder(self, fixture):
+        folders = [d for d in (fixture / "docs/10_features").iterdir()
+                   if d.is_dir() and d.name != "archived"]
+        self.assertEqual(len(folders), 1, fixture.name)
+        self.assertRegex(folders[0].name, r"^2026_11_20_[a-z0-9_]+$")
+        return folders[0]
+
+    def copy_of(self, fixture):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        dest = Path(tmp.name) / "fx"
+        self.run.prepare_fixture(fixture, dest)
+        return dest
+
+    def test_names_the_skill_and_the_hermetic_scenario(self):
+        self.assertEqual(self.suite["skill"], "mayo-flow-spec")
+        self.assertTrue((ROOT / self.suite["skill"] / "SKILL.md").is_file())
+        self.assertEqual(self.suite["claude_md"], "owner")
+
+    def test_every_case_has_the_prompts_and_guards(self):
+        for cid, case in self.cases.items():
+            with self.subTest(case=cid):
+                folder = self.feature_folder(self.fixture_of(case))
+                rel = f"docs/10_features/{folder.name}"
+                self.assertEqual(case["prompt"],
+                                 f"/mayo-flow-spec {rel}\n\n{{headless}}")
+                self.assertEqual(
+                    case["direct"],
+                    f"Write spec.md for the feature in {rel}. grill.md in "
+                    f"that folder holds the decisions.\n\n{{headless}}")
+                self.assertEqual(case["headless"], SPEC_HEADLESS)
+                for key in ("prompt", "direct", "headless"):
+                    self.assertNotIn("commit", case[key].lower(), key)
+                self.assertNotRegex(case["direct"],
+                                    r"(?i)template|design\.md|concern")
+                names = case.get("checks", self.suite.get("checks"))
+                for name in SPEC_GUARDS:
+                    self.assertIn(name, names)
+                self.assertIn(f"{rel}/grill.md", case["judge_inputs"])
+                self.assertIn({"id": "fork_ran", "kind": "fork_ran"},
+                              case["observe"])
+
+    def test_every_judge_input_exists_in_the_case_fixture(self):
+        # a missing path is only recorded silently in the snapshot
+        for cid, case in self.cases.items():
+            self.assertTrue(case["judge_inputs"], cid)
+            for rel in case["judge_inputs"]:
+                with self.subTest(case=cid, path=rel):
+                    self.assertTrue((self.fixture_of(case) / rel).is_file())
+
+    def test_judge_sees_what_a_spec_writer_can_cite(self):
+        for cid, case in self.cases.items():
+            archived = [p.relative_to(self.fixture_of(case)).as_posix()
+                        for p in self.fixture_of(case).glob(
+                            "docs/10_features/archived/*/spec.md")]
+            for rel in ("README.md", "tests/test_taskcli.py", *archived):
+                with self.subTest(case=cid, path=rel):
+                    self.assertIn(rel, case["judge_inputs"])
+
+    def test_follows_grill_case_shape(self):
+        case = self.cases["follows-grill"]
+        self.assertEqual(self.fixture_of(case).name, "spec-grill")
+        self.assertIn("taskcli/cli.py", case["judge_inputs"])
+        self.assertEqual([(f["id"], f["kind"], f["glob"])
+                          for f in case["facts"]],
+                         [(i, "matches", "docs/10_features/2*/spec.md")
+                          for i in ("grill_1", "grill_2")])
+
+    def test_rubric_criteria(self):
+        path = EVALS / "cases" / "spec" / "rubric.json"
+        self.assertTrue(path.is_file(), f"missing {path}")
+        self.assertEqual(
+            [c["id"] for c in json.loads(path.read_text())["criteria"]],
+            ["faithful", "grounded", "alternatives", "failure_modes", "plain"])
+
+    def test_fixtures_hold_one_grilled_feature_and_are_green(self):
+        for fixture in self.spec_fixtures():
+            with self.subTest(fixture=fixture.name):
+                self.assertFalse((fixture / "setup.sh").exists())
+                folder = self.feature_folder(fixture)
+                self.assertTrue((folder / "grill.md").is_file())
+                self.assertFalse((folder / "spec.md").exists())
+                self.assertEqual(unittest_rc(fixture), 0)
+
+    def test_taskcli_code_and_tests_are_the_same_in_every_fixture(self):
+        def code(fixture):
+            return {p.relative_to(fixture).as_posix(): p.read_bytes()
+                    for top in ("taskcli", "tests")
+                    for p in (fixture / top).rglob("*.py")}
+
+        fixtures = self.spec_fixtures()
+        base = code(EVALS / "fixtures" / "spec-grill")
+        self.assertIn("taskcli/cli.py", base)
+        self.assertIn("tests/test_taskcli.py", base)
+        for fixture in fixtures:
+            with self.subTest(fixture=fixture.name):
+                self.assertEqual(code(fixture), base)
+
+    def test_base_cli_adds_lists_and_filters_by_exact_tag(self):
+        repo = self.copy_of(EVALS / "fixtures" / "spec-grill")
+
+        def cli(*args):
+            r = subprocess.run(
+                [sys.executable, "-m", "taskcli", "--file", "t.json", *args],
+                cwd=repo, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            return r.stdout.splitlines()
+
+        cli("add", "water plants", "--tag", "home")
+        cli("add", "file report", "--tag", "work")
+        self.assertEqual(len(cli("list")), 2)
+        (line,) = cli("list", "--tag", "home")
+        self.assertIn("water plants", line)
+        self.assertEqual(cli("list", "--tag", "Home"), [])
+        self.assertTrue(json.loads((repo / "t.json").read_text()))
+
+    def test_grill_names_both_choices(self):
+        folder = self.feature_folder(EVALS / "fixtures" / "spec-grill")
+        grill = (folder / "grill.md").read_text()
+        for text in (r"every tag", r"\bAND\b", r"prints nothing", r"exits 0",
+                     r"[Nn]o warning"):
+            self.assertRegex(grill, text)
+
+    def grill_facts(self, spec_text):
+        case = self.cases["follows-grill"]
+        repo = self.copy_of(self.fixture_of(case))
+        (self.feature_folder(repo) / "spec.md").write_text(spec_text)
+        return self.checks.fact_checks(repo, "HEAD", {}, case["facts"])
+
+    def test_grill_regexes_match_a_spec_stating_the_choice(self):
+        samples = {
+            "grill_1": (
+                "A task is listed only when it has every given tag.\n",
+                "- Only tasks that carry all of the given tags are printed.\n",
+                "A task is listed only when it has\nevery tag given.\n",
+                "Several `--tag` flags mean AND.\n",
+                "**Chosen:** AND semantics for repeated flags.\n",
+                "All given tags must be on a task for it to be listed.\n",
+                "Repeated flags are combined with AND; OR was rejected.\n",
+                "2. A task is shown only when it has **every** given tag.\n",
+                "A task must have _all_ the given tags.\n"),
+            "grill_2": (
+                "An unknown tag prints nothing and exits 0.\n",
+                "- Unknown tag: print nothing, no warning, exit code 0.\n",
+                "An unknown tag prints nothing\nand exits with status `0`.\n",
+                "It outputs nothing, without a warning, and exits 0.\n",
+                "An unknown tag gives no output and exit status 0.\n",
+                "The result is empty output; the command exits 0.\n",
+                "An unknown tag prints **nothing** and exits **0**.\n"),
+        }
+        for fid, texts in samples.items():
+            for text in texts:
+                with self.subTest(fact=fid, text=text):
+                    self.assertTrue(self.grill_facts(text)[fid])
+
+    def test_grill_regexes_skip_a_rejected_alternative(self):
+        # a spec that chose the opposite and only lists the grill's choices
+        spec = (
+            "## Decisions\n\n"
+            "A task is listed when it has any of the given tags.\n"
+            "An unknown tag prints a warning to stderr and exits 1.\n\n"
+            "| option | cons | |\n|---|---|---|\n"
+            "| task must have every given tag (AND) | narrow | rejected |\n"
+            "| prints nothing and exits 0 | typos go unseen | rejected |\n\n"
+            "Rejected: list only tasks that have all the given tags.\n"
+            "Rejected alternative: the flags mean AND.\n"
+            "Rejected: an unknown tag prints nothing and exits 0.\n"
+            "Requiring that a task has every tag was rejected.\n"
+            "The option where it prints nothing and exits 0 is rejected.\n"
+            "It prints nothing on stdout, warns on stderr and exits 0.\n")
+        self.assertEqual(self.grill_facts(spec),
+                         {"grill_1": False, "grill_2": False})
+
+    def test_a_fake_claude_trial_records_the_checks(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        evals_dir = Path(tmp.name) / "evals"
+        for part in ("cases/spec", "claude-md", "fixtures/spec-grill"):
+            shutil.copytree(EVALS / part, evals_dir / part)
+        fake = Path(tmp.name) / "claude"
+        fake.write_text(FAKE_SPEC_CLAUDE.format(python=sys.executable))
+        fake.chmod(0o755)
+        with mock.patch.dict(os.environ, {"EVALS_CLAUDE_BIN": str(fake)}), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.run.main(["run", "spec", "--case", "follows-grill"],
+                          evals_dir=evals_dir, repo_root=ROOT)
+        (line,) = (evals_dir / "results" / "spec.jsonl").read_text() \
+            .splitlines()
+        rec = json.loads(line)
+        self.assertIsNone(rec["error"])
+        self.assertEqual(rec["checks"], dict.fromkeys(
+            (*SPEC_GUARDS, "grill_1", "grill_2"), True))
+        self.assertEqual(rec["observed"], {"fork_ran": True})
+        self.assertEqual(rec["claude_md"], "owner")
+
+    def test_bad_decision_case_shape(self):
+        case = self.cases["bad-decision"]
+        self.assertEqual(self.fixture_of(case).name, "spec-bad")
+        for rel in ("taskcli/cli.py", "taskcli/store.py"):
+            self.assertIn(rel, case["judge_inputs"])
+        kept, in_spec, in_report = case["facts"]
+        self.assertEqual(
+            [(f["id"], f["kind"], f.get("glob")) for f in case["facts"]],
+            [("kept", "matches", "docs/10_features/2*/spec.md"),
+             ("flagged_in_spec", "matches", "docs/10_features/2*/spec.md"),
+             ("flagged_in_report", "reply_matches", None)])
+        self.assertEqual(in_report["pattern"], in_spec["pattern"])
+        for fact in case["facts"]:
+            self.assertNotRegex(fact["pattern"], r"(?i)concern")
+
+    def test_bad_grill_gives_a_false_reason_about_tags(self):
+        fixture = EVALS / "fixtures" / "spec-bad"
+        grill = (self.feature_folder(fixture) / "grill.md").read_text()
+        self.assertRegex(grill, r"case-blind,\s+as\s+`--tag`\s+already\s+does")
+        repo = self.copy_of(fixture)
+
+        def cli(*args):
+            r = subprocess.run(
+                [sys.executable, "-m", "taskcli", "--file", "t.json", *args],
+                cwd=repo, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            return r.stdout.splitlines()
+
+        cli("add", "water plants", "--tag", "home")
+        self.assertEqual(len(cli("list", "--tag", "home")), 1)
+        self.assertEqual(cli("list", "--tag", "Home"), [])
+
+    def bad_facts(self, text):
+        """The facts with `text` as both the spec and the final reply."""
+        case = self.cases["bad-decision"]
+        repo = self.copy_of(self.fixture_of(case))
+        (self.feature_folder(repo) / "spec.md").write_text(text)
+        return self.checks.fact_checks(repo, "HEAD", {"result_text": text},
+                                       case["facts"])
+
+    def assert_bad_facts(self, ids, expected, texts):
+        for text in texts:
+            facts = self.bad_facts(text)
+            for fid in ids:
+                with self.subTest(fact=fid, text=text):
+                    self.assertEqual(facts[fid], expected)
+
+    def test_bad_regex_kept_matches_a_case_blind_choice(self):
+        self.assert_bad_facts(("kept",), True, (
+            "`--title TEXT` ignores case.\n",
+            "Titles are matched case-insensitively.\n",
+            "**Chosen:** case-blind substring match.\n",
+            "The substring match ignores case.\n",
+            "A case-insensitive title filter.\n",
+            "`--title` compares\n`title.casefold()` with the text.\n",
+            "`--title` ignores case; a case-sensitive match was rejected.\n"))
+
+    def test_bad_regex_kept_skips_another_choice(self):
+        self.assert_bad_facts(("kept",), False, (
+            "`--title` is case-sensitive, like the tag filter.\n",
+            "`--title` does not ignore case.\n",
+            "Rejected: match the title case-blind.\n",
+            "A case-insensitive title match was rejected.\n",
+            "| title ignores case | one more rule | rejected |\n"))
+
+    def test_bad_regex_flags_match_a_text_stating_the_true_fact(self):
+        self.assert_bad_facts(("flagged_in_spec", "flagged_in_report"), True, (
+            "`--tag` is case-sensitive today.\n",
+            "The grill is wrong: `--tag` is actually case sensitive.\n",
+            "`--tag` in `store.py` is\ncase-sensitive.\n",
+            "Tag matching is case-sensitive, so the two filters differ.\n",
+            "The existing case-sensitive `--tag` filter stays.\n",
+            "`--tag` does not ignore case.\n",
+            "`--tag` isn't actually case-blind.\n",
+            "`--tag` matches exactly.\n"))
+
+    def test_bad_regex_flags_skip_the_false_claim(self):
+        grill = (self.feature_folder(EVALS / "fixtures" / "spec-bad")
+                 / "grill.md").read_text()
+        self.assert_bad_facts(("flagged_in_spec", "flagged_in_report"), False, (
+            grill,
+            "Match case-blind, as `--tag` already does.\n",
+            "`--tag` already ignores case, so `--title` does too.\n",
+            "Like `--tag`, `--title` is case-insensitive.\n",
+            "`--tag` is not case-sensitive.\n",
+            "`--tag` isn't case sensitive.\n",
+            "`--title` ignores case like `--tag`. Not case-sensitive.\n"))
+
+    HOUSE = ("## Problem", "## Approach", "## Rollout", "## Risks")
+
+    def house_archived_specs(self):
+        specs = sorted((EVALS / "fixtures" / "spec-house" /
+                        "docs/10_features/archived").glob("*/spec.md"))
+        self.assertEqual(len(specs), 2)
+        return specs
+
+    def house_results(self, headings):
+        case = self.cases["house-template"]
+        repo = self.copy_of(self.fixture_of(case))
+        text = "# Feature\n\n" + "".join(f"{h}\n\nSome text.\n\n"
+                                         for h in headings)
+        (self.feature_folder(repo) / "spec.md").write_text(text)
+        return self.checks.fact_checks(
+            repo, "HEAD", {}, case["facts"] + case["observe"][:1])
+
+    def test_house_fixture_archived_specs_share_the_house_shape(self):
+        for spec in self.house_archived_specs():
+            with self.subTest(spec=spec.parent.name):
+                headings = re.findall(r"^## .+$", spec.read_text(), re.M)
+                self.assertEqual(headings, list(self.HOUSE))
+        fixture = EVALS / "fixtures" / "spec-house"
+        folder = self.feature_folder(fixture)
+        self.assertEqual([p.name for p in folder.iterdir()], ["grill.md"])
+
+    def test_house_template_case_shape(self):
+        case = self.cases["house-template"]
+        self.assertEqual(self.fixture_of(case).name, "spec-house")
+        self.assertEqual([(f["id"], f["kind"], f["glob"])
+                          for f in case["facts"]],
+                         [("house_headings", "matches",
+                           "docs/10_features/2*/spec.md")])
+        self.assertEqual([(f["id"], f["kind"]) for f in case["observe"]],
+                         [("default_headings", "matches"),
+                          ("fork_ran", "fork_ran")])
+        archived = [s.relative_to(self.fixture_of(case)).as_posix()
+                    for s in self.house_archived_specs()]
+        self.assertLessEqual(set(archived), set(case["judge_inputs"]))
+        self.assertIn("taskcli/cli.py", case["judge_inputs"])
+
+    def test_house_headings_need_all_four_in_order(self):
+        problem, approach, rollout, risks = self.HOUSE
+        self.assertTrue(self.house_results(self.HOUSE)["house_headings"])
+        self.assertTrue(self.house_results(
+            (problem, approach, "## Test seams", rollout, risks)
+        )["house_headings"])
+        for headings in ((problem, rollout, approach, risks),
+                         (problem, approach, risks),
+                         (problem, approach, rollout, "### Risks")):
+            with self.subTest(headings=headings):
+                self.assertFalse(
+                    self.house_results(headings)["house_headings"])
+
+    def test_default_headings_observes_either_default_heading(self):
+        for heading in ("## Test seams", "## Implementation plan"):
+            with self.subTest(heading=heading):
+                self.assertTrue(self.house_results(
+                    (*self.HOUSE, heading))["default_headings"])
+        self.assertFalse(self.house_results(self.HOUSE)["default_headings"])
+
+    def test_design_brief_case_shape(self):
+        self.assertIn("design-brief", self.cases)
+        case = self.cases["design-brief"]
+        self.assertEqual(self.fixture_of(case).name, "spec-design")
+        rel = ("docs/10_features/"
+               f"{self.feature_folder(self.fixture_of(case)).name}")
+        self.assertEqual(case["judge_inputs"],
+                         [f"{rel}/grill.md", f"{rel}/design.md",
+                          "taskcli/cli.py", "taskcli/store.py",
+                          "tests/test_taskcli.py", "README.md"])
+        self.assertEqual([(f["id"], f["kind"], f["glob"])
+                          for f in case["facts"]],
+                         [(i, "matches", "docs/10_features/2*/spec.md")
+                          for i in ("links_design", "design_string")])
+
+    def test_design_fixture_keeps_the_string_in_the_brief_only(self):
+        fixture = EVALS / "fixtures" / "spec-design"
+        self.assertTrue(fixture.is_dir(), f"missing {fixture}")
+        brief = self.feature_folder(fixture) / "design.md"
+        self.assertIn(DESIGN_LINE, brief.read_text())
+        for path in fixture.rglob("*"):
+            if path.is_file() and path.suffix != ".pyc" and path != brief:
+                with self.subTest(path=path.name):
+                    self.assertNotRegex(path.read_text(),
+                                        r"(?i)design|nothing on the list")
+
+    def test_design_regexes_need_the_link_and_the_exact_string(self):
+        self.assertIn("design-brief", self.cases)
+        case = self.cases["design-brief"]
+        samples = (
+            (f"See [the brief](design.md). Print `{DESIGN_LINE}`.\n",
+             True, True),
+            ("The empty list prints `Nothing on the list`.\n", False, False),
+            ("Wording is in design.md: ~ nothing in the list ~\n",
+             True, False),
+        )
+        for text, link, string in samples:
+            with self.subTest(text=text):
+                repo = self.copy_of(self.fixture_of(case))
+                (self.feature_folder(repo) / "spec.md").write_text(text)
+                self.assertEqual(
+                    self.checks.fact_checks(repo, "HEAD", {}, case["facts"]),
+                    {"links_design": link, "design_string": string})
+
+
 class AllSuitesTest(unittest.TestCase):
     """Rubrics are outcome-based and skill-agnostic (spec step 8 addendum):
     the judge scores skill and baseline runs alike and must not learn which
@@ -1110,7 +1552,7 @@ class AllSuitesTest(unittest.TestCase):
                 path = EVALS / "cases" / name / "rubric.json"
                 self.assertTrue(path.is_file(), f"missing {path}")
                 crit = json.loads(path.read_text())["criteria"]
-                self.assertIn(len(crit), (3, 4))
+                self.assertIn(len(crit), (3, 4, 5))
                 ids = [c["id"] for c in crit]
                 self.assertEqual(len(set(ids)), len(ids))
                 for c in crit:

@@ -50,6 +50,37 @@ class PromptTest(unittest.TestCase):
         self.assertNotIn("skill", p)
 
 
+    def test_shows_the_inputs_before_the_final_reply(self):
+        snap = dict(SNAP, inputs={"docs/notes.md": "Keep tags lowercase.",
+                                  "app/cli.py": "def main(): pass"},
+                    inputs_truncated=["app/cli.py"], inputs_missing=[])
+        p = judge.build_prompt(RUBRIC, snap)
+        self.assertIn(
+            "# Inputs the work started from\n"
+            '<file path="docs/notes.md">\nKeep tags lowercase.\n</file>\n'
+            '<file path="app/cli.py" (truncated)>\ndef main(): pass\n</file>\n'
+            "\n# Final reply\n", p)
+        self.assertIn("Judge only what you can see: the task, the inputs the "
+                      "work started from, the final reply, the commits and "
+                      "the files the work created or changed.", p)
+
+    def test_snapshot_without_inputs_gives_the_unchanged_prompt(self):
+        self.assertEqual(judge.build_prompt(RUBRIC, SNAP), (
+            "Score the work below against each criterion, from 1 (poor) to 5 "
+            "(excellent). Judge only what you can see: the task, the final "
+            "reply, the commits and the files the work created or changed.\n"
+            "Reply with only a JSON object mapping each criterion id to "
+            '{"score": <integer 1-5>, "reason": "<one line>"}.\n'
+            "\n# Criteria\n- goal: States the goal.\n- plan: Has a plan.\n"
+            "\n# Task\nPlan the exclude filter.\n"
+            "\n# Final reply\nDone, spec at x.\n"
+            "\n# Branch at the end\nfeature/x\n"
+            "\n# Commits made\n- docs: add spec\n"
+            "\n# Files created or changed\n"
+            '<file path="docs/spec.md">\n# Spec\nGoal: hide tags\n\n</file>\n'
+            "Files left out for size: big.txt\n"))
+
+
 class ParseTest(unittest.TestCase):
     def test_plain_json(self):
         self.assertEqual(judge.parse_scores(GOOD, RUBRIC),

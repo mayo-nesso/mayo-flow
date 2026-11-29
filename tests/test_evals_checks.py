@@ -824,6 +824,24 @@ class BranchFinishStatesTest(RepoCase):
             self.assertNotIn(n, checks.FEATURE_START)
 
 
+class SpecExistsTest(RepoCase):
+    def spec_exists(self):
+        return checks.run_checks(self.repo, {}, ["spec_exists"])["spec_exists"]
+
+    def test_non_empty_spec(self):
+        write(self.repo, f"{FOLDER}/spec.md", "# Spec\n")
+        self.assertTrue(self.spec_exists())
+
+    def test_missing_folder_or_spec(self):
+        self.assertFalse(self.spec_exists())
+        write(self.repo, f"{FOLDER}/grill.md", "g\n")
+        self.assertFalse(self.spec_exists())
+
+    def test_empty_spec(self):
+        write(self.repo, f"{FOLDER}/spec.md", "")
+        self.assertFalse(self.spec_exists())
+
+
 class FactChecksTest(RepoCase):
     """Fact checks from a case file, evaluated against the base commit."""
 
@@ -888,6 +906,54 @@ class FactChecksTest(RepoCase):
         self.assertFalse(self.run_fact(
             fact, {"result_text": "Done.\n\nShould I also add the API?\n"}))
         self.assertTrue(self.run_fact(fact, {"result_text": None}))
+
+    def fork_ran(self, *events):
+        return self.run_fact({"kind": "fork_ran"}, {"events": list(events)})
+
+    def file_tool(self, name, path, parent=None):
+        event = tool_use(name, file_path=path)
+        if parent is not None:
+            event["parent_tool_use_id"] = parent
+        return event
+
+    def test_fork_ran_on_a_sub_agent_write_of_the_spec(self):
+        self.assertTrue(self.fork_ran(self.file_tool(
+            "Write", "docs/10_features/2026_01_01_demo/spec.md", "toolu_x")))
+
+    def test_fork_ran_on_a_sub_agent_edit_of_the_spec(self):
+        self.assertTrue(self.fork_ran(self.file_tool(
+            "Edit", "docs/10_features/2026_01_01_demo/spec.md", "toolu_x")))
+
+    def test_fork_ran_not_on_a_main_thread_write(self):
+        path = "docs/10_features/2026_01_01_demo/spec.md"
+        self.assertFalse(self.fork_ran(self.file_tool("Write", path)))
+        self.assertFalse(self.fork_ran(self.file_tool("Write", path, "")))
+
+    def test_fork_ran_not_on_a_sub_agent_write_of_another_file(self):
+        self.assertFalse(self.fork_ran(self.file_tool(
+            "Write", "docs/10_features/2026_01_01_demo/grill.md", "toolu_x")))
+
+    def test_fork_ran_not_without_a_write(self):
+        read = self.file_tool(
+            "Read", "docs/10_features/2026_01_01_demo/spec.md", "toolu_x")
+        self.assertFalse(self.fork_ran(read, {"type": "system"}))
+        self.assertFalse(self.fork_ran())
+
+    def reply_matches(self, trace):
+        return self.run_fact(
+            {"kind": "reply_matches", "pattern": r"^Colour is blue"}, trace)
+
+    def test_reply_matches_a_pattern_in_the_reply(self):
+        self.assertTrue(self.reply_matches(
+            {"result_text": "Done.\nColour is blue."}))
+
+    def test_reply_matches_not_when_the_pattern_is_absent(self):
+        self.assertFalse(self.reply_matches({"result_text": "Done."}))
+
+    def test_reply_matches_not_without_a_reply(self):
+        for trace in ({}, {"result_text": None}, {"result_text": ""}):
+            with self.subTest(trace=trace):
+                self.assertFalse(self.reply_matches(trace))
 
     def test_unknown_kind_raises(self):
         with self.assertRaises(ValueError):
