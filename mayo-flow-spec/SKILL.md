@@ -1,7 +1,7 @@
 ---
 name: mayo-flow-spec
 description: "Write a feature's spec.md from its grill.md in an isolated Opus run. Called only by mayo-flow-feature-start after the grill; never asks the user."
-version: 1.0.2
+version: 1.0.3
 context: fork
 model: opus
 background: false
@@ -22,6 +22,8 @@ description in the argument alone.
 - `grill.md`: every decision, its answer and its reason. These are settled.
   Do not reopen or contradict them. If one looks wrong against the code,
   keep it and flag it under the spec's Decisions as an open concern.
+- `design.md`, if the folder has one (the UI design brief): use it and
+  link it from `spec.md`, with any template.
 - The code the feature touches, and a project spec template if the features
   folder already has one (`docs/structure.md`, other specs). Follow an
   established template instead of the default below.
