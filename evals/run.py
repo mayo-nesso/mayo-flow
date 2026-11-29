@@ -30,7 +30,8 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from evals import judge, mutant as mutant_mod, record, recheck, snapshot
+from evals import (block_skills_hook, judge, mutant as mutant_mod, record,
+                   recheck, snapshot)
 from evals.checks import CASE_TRACE_KEYS, fact_checks, run_checks
 from evals.claude_env import claude_env
 from evals.report import load_results, render_report
@@ -397,6 +398,8 @@ def run_trial(*, name, case, suite, suite_hash, trial, evals_dir, repo_root,
         rec["hidden_hash"] = record.skill_hash(hidden[0])
     if plain:
         rec["isolation"] = "skills-blocked"  # see block_skills_hook.py
+        rec["skill_read"] = block_skills_hook.reads_a_skill(
+            first.get("events", []) + trace.get("events", []))
     elif hermetic:
         rec["isolation"] = "project-sources"  # see evals/mutant.py
     if mutant:

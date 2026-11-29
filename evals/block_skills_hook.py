@@ -9,6 +9,7 @@ reason is returned to the model and the denied call stays in the trace.
 Hook input JSON on stdin; prints nothing for calls it leaves alone.
 """
 import json
+import re
 import sys
 
 SKILLS_DIR = ".claude/skills"
@@ -34,6 +35,21 @@ def decide(event):
     return {"hookSpecificOutput": {"hookEventName": "PreToolUse",
                                    "permissionDecision": "deny",
                                    "permissionDecisionReason": REASON}}
+
+
+SKILL_READ = re.compile(r"SKILL\.md|\.claude/+skills")
+
+
+def reads_a_skill(events):
+    """True when any tool call of a trace (sub-agents included) names a
+    SKILL.md or the skills dir. A substring hook cannot block every way to
+    read a skill (quotes in a path, `cd` first, `find`), so the runner marks
+    a plain row whose trace shows one, and reports leave it out."""
+    return any(
+        b.get("type") == "tool_use"
+        and any(SKILL_READ.search(s) for s in _strings(b.get("input")))
+        for e in events if e.get("type") == "assistant"
+        for b in (e.get("message") or {}).get("content") or [])
 
 
 def main():

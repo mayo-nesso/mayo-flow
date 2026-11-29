@@ -63,6 +63,10 @@ d.mkdir(parents=True)
 (d / "spec.md").write_text("s\\n")
 git("add", ".")
 git("commit", "-q", "-m", "docs: add spec")
+if os.environ.get("FAKE_READ_SKILL"):  # a read the skills hook let through
+    print(json.dumps({{"type": "assistant", "message": {{"content": [
+        {{"type": "tool_use", "name": "Bash", "id": "r1",
+          "input": {{"command": "cat ~/.claude/ski''lls/x/SKILL.md"}}}}]}}}}))
 if os.environ.get("FAKE_MODE") == "linger-busy":  # an agent still runs
     print(json.dumps({{"type": "system", "subtype": "background_tasks_changed",
                        "tasks": [{{"task_id": "a1", "task_type": "local_agent"}}]}}))
@@ -739,6 +743,16 @@ class RunnerTest(unittest.TestCase):
         (rec,) = self.results()
         self.assertEqual(rec["condition"], "baseline")
         self.assertEqual(rec["isolation"], "skills-blocked")
+
+    def test_plain_row_records_whether_its_trace_read_a_skill(self):
+        self.cli("run", "my-suite", "--baseline")
+        with mock.patch.dict(os.environ, {"FAKE_READ_SKILL": "1"}):
+            self.cli("run", "my-suite", "--baseline")
+            self.cli("run", "my-suite")
+        clean, leaked, skill = self.results()
+        self.assertIs(clean["skill_read"], False)
+        self.assertIs(leaked["skill_read"], True)
+        self.assertNotIn("skill_read", skill)
 
     def test_skill_condition_keeps_the_slash_command(self):
         self.cli("run", "my-suite")
