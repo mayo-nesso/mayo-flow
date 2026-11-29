@@ -469,6 +469,28 @@ class RunnerTest(unittest.TestCase):
         self.assertIn("claude exited 1", recs[1]["error"])
         self.assertIsNone(recs[2]["error"])
 
+    def test_snapshot_failure_is_recorded_and_the_checks_still_run(self):
+        with mock.patch.object(snapshot, "take_snapshot",
+                               side_effect=OSError("disk full")):
+            self.cli("run", "my-suite")
+        (rec,) = self.results()
+        self.assertIn("snapshot failed", rec["error"])
+        self.assertIn("disk full", rec["error"])
+        self.assertTrue(all(rec["checks"].values()), rec["checks"])
+        self.assertFalse(rec["passed"])
+
+    def test_checks_failure_is_recorded_after_the_snapshot(self):
+        with mock.patch.object(run, "run_checks",
+                               side_effect=RuntimeError("bad check")):
+            self.cli("run", "my-suite")
+        (rec,) = self.results()
+        self.assertIn("checks failed", rec["error"])
+        self.assertIn("bad check", rec["error"])
+        self.assertEqual(rec["checks"], {})
+        self.assertFalse(rec["passed"])
+        self.assertTrue(snapshot.snapshot_path(
+            self.evals.parent / rec["trace_path"]).is_file())
+
     def test_other_skill_ref_is_not_supported(self):
         with self.assertRaises(SystemExit) as cm:
             self.cli("run", "my-suite", "--skill-ref", "v1")
