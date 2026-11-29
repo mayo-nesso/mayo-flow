@@ -13,6 +13,7 @@ import tempfile
 from pathlib import Path
 
 from evals.checks import CASE_TRACE_KEYS, CHECKS, FEATURE_START, TRACE_CHECKS
+from evals.record import passed
 from evals.trace import parse_trace
 
 
@@ -80,7 +81,7 @@ def recheck(evals_dir, name, today):
             continue
         summary["changed"] += diff
         row["checks"] = new
-        row["passed"] = bool(new) and all(new.values()) and row["error"] is None
+        row["passed"] = passed(new, row["error"])
         row["rechecked"] = today
         lines.append(json.dumps(row, sort_keys=True))
     fd, tmp = tempfile.mkstemp(dir=results.parent, suffix=".tmp")
