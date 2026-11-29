@@ -1204,7 +1204,10 @@ def _hidden_tests(repo, base, trace, fact):
     """One check per test method of fact["dir"], `hidden:<Class>.<method>`.
     A test the runner did not report (timeout, crash) counts as failed."""
     ids = _hidden_ids(fact["dir"])
-    r = _run_in_repo(repo, [sys.executable, str(HIDDEN_RUNNER), fact["dir"]])
+    # -I: the runner ignores PYTHONPATH and adds the repo after the stdlib
+    # itself, so repo code cannot replace unittest or json and forge results
+    r = _run_in_repo(repo, [sys.executable, "-I", str(HIDDEN_RUNNER),
+                            fact["dir"]])
     reported = {}
     if r is not None and r.stdout.strip():
         try:

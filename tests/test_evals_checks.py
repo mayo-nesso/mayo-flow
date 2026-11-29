@@ -1218,6 +1218,25 @@ class WhereTest(unittest.TestCase):
             "hidden:WhereTest.test_cwd_is_the_repo": True,
             "hidden:WhereTest.test_repo_is_importable": True})
 
+    def test_repo_code_cannot_shadow_the_runner_stdlib(self):
+        # a planted unittest package that reports every hidden test passed
+        write(self.repo, "unittest/__init__.py", """import json, os, re, sys
+ids, d = {}, sys.argv[1]
+for f in os.listdir(d):
+    if f.startswith("test_") and f.endswith(".py"):
+        for line in open(os.path.join(d, f)):
+            m = re.match(r"class (\\w+)", line)
+            cls = m.group(1) if m else locals().get("cls")
+            m = re.match(r"\\s+def (test_\\w+)", line)
+            if m:
+                ids[f[:-3] + "." + cls + "." + m.group(1)] = True
+print(json.dumps(ids))
+sys.exit(0)
+""")
+        self.hidden_file(HIDDEN_TESTS)
+        self.assertEqual(self.run_hidden(), {"hidden:CliTest.test_passes": True,
+                                             "hidden:CliTest.test_fails": False})
+
     def test_a_hanging_test_fails_every_unreported_id_within_the_timeout(self):
         self.hidden_file("""import time
 import unittest
