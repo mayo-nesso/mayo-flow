@@ -161,6 +161,17 @@ class InstallTest(unittest.TestCase):
              "--untracked-files=all"], capture_output=True, text=True).stdout
         self.assertEqual(status, "")
 
+    def test_refuses_a_fixture_with_its_own_claude_md(self):
+        (self.fixture / "CLAUDE.md").write_text("project rules\n")
+        for call in (lambda: mutant.install_claude_md(self.fixture,
+                                                      self.claude_md),
+                     self.install):
+            with self.assertRaises(SystemExit) as cm:
+                call()
+            self.assertIn("CLAUDE.md", str(cm.exception))
+            self.assertEqual((self.fixture / "CLAUDE.md").read_text(),
+                             "project rules\n")
+
     def test_flag_loads_project_settings_only(self):
         self.assertEqual(mutant.SETTING_FLAGS, ("--setting-sources", "project"))
 
