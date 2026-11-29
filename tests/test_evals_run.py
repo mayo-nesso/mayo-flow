@@ -821,6 +821,29 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual([r["judge_model"] for r in judged],
                          ["sonnet", "haiku"])
 
+    def test_judge_and_decisions_hide_installed_files_of_hermetic_rows(self):
+        # an old hermetic row whose snapshot still holds the installed skill
+        self.write_rubric()
+        self.decisions_suite()
+        self.cli("run", "my-suite")
+        path = self.evals / "results" / "my-suite.jsonl"
+        (rec,) = self.results()
+        path.write_text(json.dumps(dict(rec, isolation="project-sources"))
+                        + "\n")
+        snap_path = snapshot.snapshot_path(
+            self.evals.parent / rec["trace_path"])
+        snap = json.loads(snap_path.read_text())
+        snap["files"][".claude/skills/my-skill/SKILL.md"] = "skill text"
+        snapshot.write_snapshot(snap_path, snap)
+        for cmd, reply in (("judge", None), ("decisions", self.LABELS)):
+            with self.subTest(cmd), mock.patch.dict(
+                    os.environ, {"FAKE_JUDGE_REPLY": reply or ""}):
+                self.cli(cmd, "my-suite")
+                stdin = json.loads(
+                    Path(str(self.out) + ".judge").read_text())["stdin"]
+                self.assertIn("docs/10_features/2026_11_18_x/spec.md", stdin)
+                self.assertNotIn(".claude/skills", stdin)
+
     def test_judge_command_skips_trials_without_a_snapshot(self):
         self.write_rubric()
         self.cli("run", "my-suite")

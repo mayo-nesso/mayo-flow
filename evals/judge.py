@@ -14,7 +14,7 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-from evals import record, snapshot
+from evals import mutant, record, snapshot
 from evals.claude_env import claude_env
 from evals.trace import UsageLimit, usage_limit
 
@@ -27,6 +27,35 @@ SYSTEM = ("You are a strict reviewer scoring work done by a coding assistant. "
 
 def rubric_hash(path):
     return record.file_hash(path)
+
+
+def hermetic(row):
+    """True for a trial row that ran with the skills and a CLAUDE.md
+    installed in its fixture (see evals/mutant.py)."""
+    return (row.get("isolation") == "project-sources"
+            or row.get("claude_md") not in (None, mutant.USER))
+
+
+def _installed(path):
+    """What a hermetic run installs: the skills and the scenario CLAUDE.md."""
+    return path == "CLAUDE.md" or path.startswith(".claude/skills/")
+
+
+def _load_snapshot(evals_dir, trace_path, hide_installed):
+    """The snapshot of a trial. `hide_installed` (a hermetic trial) leaves
+    out what the harness installed: snapshots written before
+    evals/snapshot.py skipped planted files still hold them, and they reveal
+    the condition."""
+    snap_file = snapshot.snapshot_path(Path(evals_dir).parent / trace_path)
+    if not snap_file.is_file():
+        raise FileNotFoundError(f"no snapshot at {snap_file}")
+    snap = json.loads(snap_file.read_text(encoding="utf-8"))
+    if hide_installed:
+        snap["files"] = {p: t for p, t in snap["files"].items()
+                         if not _installed(p)}
+        for key in ("truncated", "omitted"):
+            snap[key] = [p for p in snap.get(key, []) if not _installed(p)]
+    return snap
 
 
 def _work_lines(snap):
@@ -173,15 +202,12 @@ def _call(claude_bin, model, prompt, timeout):
 
 
 def judge_trial(*, evals_dir, trace_path, rubric_path, claude_bin, model,
-                timeout=JUDGE_TIMEOUT):
+                timeout=JUDGE_TIMEOUT, hermetic=False):
     """Judge the trial whose repo-relative trace is `trace_path`; return the
     judge record (errors are recorded, not raised)."""
     scores, cost, error = None, None, None
     try:
-        snap_file = snapshot.snapshot_path(Path(evals_dir).parent / trace_path)
-        if not snap_file.is_file():
-            raise FileNotFoundError(f"no snapshot at {snap_file}")
-        snap = json.loads(snap_file.read_text(encoding="utf-8"))
+        snap = _load_snapshot(evals_dir, trace_path, hermetic)
         rubric = json.loads(Path(rubric_path).read_text(encoding="utf-8"))
         reply, cost = _call(claude_bin, model, build_prompt(rubric, snap),
                             timeout)
@@ -213,16 +239,13 @@ def unjudged(records, rubric_hash, judge_model):
 
 
 def judge_decisions(*, evals_dir, trace_path, decisions, claude_bin, model,
-                    timeout=JUDGE_TIMEOUT):
+                    timeout=JUDGE_TIMEOUT, hermetic=False):
     """Label the open `decisions` of the trial whose repo-relative trace is
     `trace_path`; return the "decisions" record (errors are recorded, not
     raised)."""
     labels, cost, error = None, None, None
     try:
-        snap_file = snapshot.snapshot_path(Path(evals_dir).parent / trace_path)
-        if not snap_file.is_file():
-            raise FileNotFoundError(f"no snapshot at {snap_file}")
-        snap = json.loads(snap_file.read_text(encoding="utf-8"))
+        snap = _load_snapshot(evals_dir, trace_path, hermetic)
         reply, cost = _call(claude_bin, model,
                             build_decisions_prompt(decisions, snap), timeout)
         labels = parse_decisions(reply, decisions)

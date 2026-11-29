@@ -209,6 +209,52 @@ class JudgeTrialTest(unittest.TestCase):
         self.assertIsNone(rec["decisions"])
         self.assertIn("I refuse", rec["error"])
 
+    def harness_snapshot(self):
+        """A hermetic snapshot written before the harness left its own
+        files out: the installed skills and the scenario CLAUDE.md."""
+        snap = dict(SNAP, files={
+            ".claude/skills/a/SKILL.md": "skill text",
+            "CLAUDE.md": "scenario rules", ".claude/handoff.md": "# Handoff",
+            "docs/spec.md": "# Spec"},
+            truncated=[".claude/skills/a/SKILL.md"],
+            omitted=[".claude/skills/b/SKILL.md", "big.txt"])
+        snapshot.write_snapshot(snapshot.snapshot_path(self.tmp / self.trace),
+                                snap)
+
+    def test_a_hermetic_trial_hides_the_harness_files_from_the_judge(self):
+        self.harness_snapshot()
+        with mock.patch.dict(os.environ, {"FAKE_REPLY": LABELS}):
+            for call in (lambda: self.judge(hermetic=True),
+                         lambda: self.decide(hermetic=True)):
+                call()
+                stdin = json.loads(self.out.read_text())["stdin"]
+                with self.subTest(stdin=stdin[:40]):
+                    for hidden in (".claude/skills", "skill text",
+                                   "CLAUDE.md", "scenario rules"):
+                        self.assertNotIn(hidden, stdin)
+                    for kept in (".claude/handoff.md", "docs/spec.md",
+                                 "big.txt"):
+                        self.assertIn(kept, stdin)
+
+    def test_other_trials_show_every_file(self):
+        self.harness_snapshot()
+        self.judge()
+        stdin = json.loads(self.out.read_text())["stdin"]
+        for path in (".claude/skills/a/SKILL.md", "CLAUDE.md"):
+            self.assertIn(path, stdin)
+
+
+class HermeticTest(unittest.TestCase):
+    def test_a_row_is_hermetic_when_it_ran_on_project_sources_only(self):
+        self.assertTrue(judge.hermetic({"isolation": "project-sources"}))
+        self.assertTrue(judge.hermetic({"isolation": "skills-blocked",
+                                        "claude_md": "owner"}))
+        for plain in ({}, {"isolation": "skills-blocked"},
+                      {"isolation": "skills-blocked", "claude_md": "user"},
+                      {"claude_md": "user"}):
+            with self.subTest(row=plain):
+                self.assertFalse(judge.hermetic(plain))
+
 
 class UnjudgedTest(unittest.TestCase):
     def test_trials_without_a_good_judge_for_this_rubric(self):

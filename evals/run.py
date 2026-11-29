@@ -421,7 +421,7 @@ def judge_and_record(trial_rec, *, results_path, evals_dir, rubric_path,
     j = judge.judge_trial(evals_dir=evals_dir,
                           trace_path=trial_rec["trace_path"],
                           rubric_path=rubric_path, claude_bin=claude_bin,
-                          model=model)
+                          model=model, hermetic=judge.hermetic(trial_rec))
     record.append_result(results_path, j)
     if j["judge"] is None:
         return f"judge error: {j['error']}"
@@ -512,7 +512,7 @@ def main(argv=None, *, evals_dir=None, repo_root=None, claude_md=None):
                 line = judge.judge_decisions(
                     evals_dir=evals_dir, trace_path=rec["trace_path"],
                     decisions=by_case[rec["case_id"]], claude_bin=claude_bin,
-                    model=args.judge_model)
+                    model=args.judge_model, hermetic=judge.hermetic(rec))
             except UsageLimit as e:
                 _stop(e, f"the decisions of {label}")
             record.append_result(results_path, line)
