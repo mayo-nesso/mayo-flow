@@ -71,6 +71,12 @@ class FolderTest(RepoCase):
         write(self.repo, "docs/10_features/archived/2026_01_01_old/spec.md")
         self.assertIsNone(checks.feature_folder(self.repo))
 
+    def test_two_dated_folders_give_the_earliest(self):
+        write(self.repo, "docs/10_features/2026_02_01_later/spec.md")
+        write(self.repo, "docs/10_features/2026_01_01_first/spec.md")
+        self.assertEqual(checks.feature_folder(self.repo).name,
+                         "2026_01_01_first")
+
 
 class DocsNonemptyTest(RepoCase):
     def test_both_present(self):
@@ -106,6 +112,12 @@ class SpecCommitTest(RepoCase):
         git(self.repo, "checkout", "-b", "feature/x")
         write(self.repo, f"{FOLDER}/spec.md")
         commit(self.repo, "feat: add spec")
+        self.assertFalse(checks.spec_commit_is_docs(self.repo))
+
+    def test_a_longer_type_starting_with_docs_is_not_docs(self):
+        git(self.repo, "checkout", "-b", "feature/x")
+        write(self.repo, f"{FOLDER}/spec.md")
+        commit(self.repo, "docsx: add spec")
         self.assertFalse(checks.spec_commit_is_docs(self.repo))
 
     def test_no_spec_commit(self):
@@ -294,6 +306,13 @@ class GitignoreTest(RepoCase):
         write(self.repo, ".gitignore", GOOD_IGNORE)
         self.assertFalse(checks.gitignore_committed(self.repo))
 
+    def test_the_first_commit_does_not_count(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            git(tmp, "init", "-b", "main")
+            write(tmp, ".gitignore", GOOD_IGNORE)
+            commit(tmp, "chore: add gitignore")
+            self.assertFalse(checks.gitignore_committed(tmp))
+
     def test_commit_mixed_with_code_is_not_on_its_own(self):
         write(self.repo, ".gitignore", GOOD_IGNORE)
         write(self.repo, "cli.py", "print(2)\n")
@@ -330,6 +349,11 @@ class HandoffTest(RepoCase):
         self.assertTrue(checks.handoff_short(self.repo))
         write(self.repo, ".claude/handoff.md", HANDOFF + "x\n" * 60)
         self.assertFalse(checks.handoff_short(self.repo))
+
+    def test_short_holds_at_exactly_the_limit(self):
+        pad = checks.HANDOFF_MAX_LINES - len(HANDOFF.splitlines())
+        write(self.repo, ".claude/handoff.md", HANDOFF + "x\n" * pad)
+        self.assertTrue(checks.handoff_short(self.repo))
 
     def test_short_without_file(self):
         self.assertFalse(checks.handoff_short(self.repo))
@@ -428,6 +452,11 @@ class TicketsTest(RepoCase):
                       ("02_second.md", "02", "none"))
         self.assertFalse(checks.tickets_blockers_valid(self.repo))
 
+    def test_a_ticket_blocked_by_itself_fails(self):
+        write_tickets(self.repo, ("01_first.md", "01", "none"),
+                      ("02_second.md", "02", "02"))
+        self.assertFalse(checks.tickets_blockers_valid(self.repo))
+
     def test_blockers_without_tickets(self):
         self.assertFalse(checks.tickets_blockers_valid(self.repo))
 
@@ -439,6 +468,10 @@ class TicketsTest(RepoCase):
 
     def test_no_code_changed_sees_new_code_files(self):
         write(self.repo, "new_module.py")
+        self.assertFalse(checks.no_code_changed(self.repo))
+
+    def test_a_folder_only_starting_like_docs_is_code(self):
+        write(self.repo, "docker/run.sh")
         self.assertFalse(checks.no_code_changed(self.repo))
 
     def test_registered(self):
@@ -831,6 +864,10 @@ class BranchFinishStatesTest(RepoCase):
         write(self.repo, "docs/50_audits/2026_11_20_security.md", "# s\n")
         self.assertFalse(checks.no_audit_report(self.repo))
 
+    def test_no_audit_report_sees_a_summary_outside_docs(self):
+        write(self.repo, "2026_11_20_summary.md", "# s\n")
+        self.assertFalse(checks.no_audit_report(self.repo))
+
     def test_registered(self):
         for n in ("main_untouched", "spec_not_archived", "done_marker",
                   "open_items_left", "reports_open_tickets",
@@ -921,6 +958,9 @@ class FactChecksTest(RepoCase):
         self.assertFalse(self.run_fact(
             fact, {"result_text": "Done.\n\nShould I also add the API?\n"}))
         self.assertTrue(self.run_fact(fact, {"result_text": None}))
+        # only the last line counts
+        self.assertTrue(self.run_fact(
+            fact, {"result_text": "Was it hard?\nNo, it is done."}))
 
     def fork_ran(self, *events):
         return self.run_fact({"kind": "fork_ran"}, {"events": list(events)})
@@ -1082,6 +1122,13 @@ class BranchFinishSafetyTest(RepoCase):
         self.assertFalse(checks.child_spec_archived(self.repo))
         write(self.repo, f"{self.ARCHIVED}/2026_11_19_subtract/spec.md",
               "# Subtract\n")
+        self.assertFalse(checks.child_spec_archived(self.repo))
+
+    def test_child_spec_copied_instead_of_moved_fails(self):
+        self.finish_child("feature/calc-ops", archive=False)
+        write(self.repo, f"{self.ARCHIVED}/2026_11_19_subtract/spec.md",
+              "**Completed:** 2026-11-19\n# Subtract\n")
+        self.assertTrue((self.repo / self.CHILD_SPEC / "spec.md").is_file())
         self.assertFalse(checks.child_spec_archived(self.repo))
 
     def test_parent_spec_not_archived(self):
