@@ -62,6 +62,18 @@ class SnapshotTest(unittest.TestCase):
         self.assertEqual(self.snap()["files"],
                          {".claude/handoff.md": "# Handoff\n"})
 
+    def test_skips_planted_files_unless_the_run_changed_them(self):
+        write(self.repo, "CLAUDE.md", "rules\n")
+        write(self.repo, ".claude/skills/a/SKILL.md", "skill\n")
+        write(self.repo, ".claude/handoff.md", "# Handoff\n")
+        planted = {"CLAUDE.md": b"rules\n",
+                   ".claude/skills/a/SKILL.md": b"skill\n"}
+        self.assertEqual(self.snap(planted=planted)["files"],
+                         {".claude/handoff.md": "# Handoff\n"})
+        write(self.repo, "CLAUDE.md", "rules\nmore\n")
+        self.assertEqual(self.snap(planted=planted)["files"]["CLAUDE.md"],
+                         "rules\nmore\n")
+
     def test_skips_binary_and_deleted_files(self):
         write(self.repo, "img.bin", b"\x00\x01\x02")
         (self.repo / "same.txt").unlink()

@@ -74,6 +74,15 @@ def install(fixture, repo_root, skill, skill_md, claude_md):
     return skills / skill
 
 
+def planted(fixture):
+    """Relative path -> bytes of what `install` or `install_claude_md` put
+    in the fixture."""
+    fixture = Path(fixture)
+    paths = [fixture / "CLAUDE.md", *(fixture / ".claude").rglob("*")]
+    return {p.relative_to(fixture).as_posix(): p.read_bytes()
+            for p in paths if p.is_file()}
+
+
 def install_claude_md(fixture, claude_md):
     """Copy `claude_md` into the fixture as CLAUDE.md and hide it (and
     .claude/) from git."""

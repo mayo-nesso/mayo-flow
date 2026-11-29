@@ -1338,6 +1338,15 @@ class HermeticRunTest(unittest.TestCase):
         self.assertEqual(rec["claude_md"], "owner")
         self.assertEqual(rec["isolation"], "skills-blocked")
 
+    def test_snapshot_leaves_out_what_the_harness_installed(self):
+        for condition in ("skill", "baseline"):
+            with self.subTest(condition=condition):
+                self.cli("--condition", condition)
+                rec = self.results()[-1]
+                snap = json.loads(snapshot.snapshot_path(
+                    self.evals.parent / rec["trace_path"]).read_text())
+                self.assertEqual(snap["files"], {})
+
     def test_flag_overrides_the_suite_scenario(self):
         self.cli("--claude-md", "bare")
         self.assert_hermetic("bare\n")

@@ -5,6 +5,8 @@ files new or changed vs the fixture's base commit (tracked, untracked and
 ignored alike, so excluded files such as .claude/handoff.md count), the
 branch, the commit subjects since the base, the task prompt and the final
 reply. Binary files are skipped; each file and the total are size-capped.
+Files in `planted` (path -> bytes the harness put there before the run) are
+left out unless the run changed them.
 It can also keep `inputs`: files as they were at the base commit, which the
 work started from (same per-file cap, outside the total).
 """
@@ -38,7 +40,7 @@ def _inputs_at(repo, base, paths, max_file):
 
 
 def take_snapshot(repo, base, *, prompt, result_text, inputs=None,
-                  max_file=MAX_FILE, max_total=MAX_TOTAL):
+                  planted=None, max_file=MAX_FILE, max_total=MAX_TOTAL):
     repo = Path(repo)
     changed = _git(repo, "diff", "-z", "--name-only", base).split("\0")
     untracked = _git(repo, "ls-files", "-z", "--others").split("\0")
@@ -48,6 +50,8 @@ def take_snapshot(repo, base, *, prompt, result_text, inputs=None,
         if not path.is_file():
             continue
         data = path.read_bytes()
+        if planted and planted.get(rel) == data:
+            continue
         if b"\0" in data:
             continue
         try:
