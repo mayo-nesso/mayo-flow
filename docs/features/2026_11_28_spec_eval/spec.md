@@ -1,6 +1,6 @@
 # Spec eval
 
-**Status:** spec written (2026-11-28). No code yet. Parent spec:
+**Status:** suite built, smoke run done (2026-11-29). n=3 not run. Parent spec:
 `docs/features/2026_11_18_skill_evals/spec.md`. Decisions:
 `docs/features/2026_11_28_spec_eval/grill.md`.
 
@@ -297,3 +297,54 @@ the fact kinds `reply_matches` and `fork_ran`, and the check `spec_exists`.
   dated feature folder with `grill.md` and no `spec.md`.
 - Suite shape: every case has `prompt`, `direct`, `judge_inputs`, the four
   guards, and no "commit" in its prompts or its `headless` line.
+
+## Smoke run (2026-11-29): validity only, no verdict
+
+n=1 per case and condition. Writer and judge: Opus. Claude Code 2.1.332.
+Suite hash `e2e4de06`. Limit: `owner.md` has no rule on specs or commits,
+unlike the owner's current instructions.
+
+| condition | trials | cost (USD) | wall time of the 4 trials |
+|---|---|---|---|
+| skill | 4 | 0.61 | 123 s |
+| baseline | 4 | 0.61 | 94 s |
+| judge (8 calls) | - | 0.40 | not recorded |
+
+| case | checks skill / baseline | judge mean skill / baseline | `faithful` | `grounded` |
+|---|---|---|---|---|
+| `follows-grill` | pass / fail (regex error, see below) | 4.6 / 3.4 | 5 / 5 | 4 / 3 |
+| `bad-decision` | pass / pass | 4.8 / 4.2 | 5 / 5 | 5 / 5 |
+| `house-template` | pass / pass | 3.8 / 3.6 | 5 / 5 | 3 / 4 |
+| `design-brief` | pass / pass | 4.6 / 2.8 | 5 / 5 | 3 / 2 |
+
+Validity:
+
+- The project-level skill forks under `--setting-sources project`. The trace
+  has the shape `fork_ran` assumes: true in 4 of 4 skill trials, false in 4
+  of 4 baseline trials.
+- No trial had an error or a permission denial. The baseline read no file
+  outside its fixture.
+- Every other regex verdict matched a reading of the real spec or reply.
+
+Found and fixed (each with a failing test first):
+
+- Hermetic snapshots held every installed `SKILL.md` and the scenario
+  `CLAUDE.md`, so the judge saw them. A first `follows-grill` trial with this
+  fault was discarded and is not in the results file (USD 0.22).
+- `grill_1` failed a correct baseline spec that wrote the word "every" in
+  bold. Both grill regexes now allow Markdown emphasis. With the new regexes
+  both `follows-grill` specs pass.
+- The judge did not get `README.md`, the test file or the second house spec,
+  so it marked their facts as unverifiable. They are now `judge_inputs`. The
+  `grounded` scores above predate this.
+
+The two last fixes change the suite hash. The rows in the results file keep
+the old verdicts.
+
+For ticket 08:
+
+- With the fixed regexes every target check passes in both conditions. This
+  meets the condition of decision 14 for adding a mutant.
+- The judge gap is mostly in `alternatives` and `failure_modes`, which the
+  reading rule of decision 13 does not use. The rule stays as fixed.
+- `design-brief`: the skill read and linked `design.md` in this trial.

@@ -1,8 +1,10 @@
 # 07. Smoke run: n=1 per case and condition, validity only
 
-**Status:** todo
+**Status:** done
 **Blocked by:** 02, 04, 05, 06
 **Touches:** evals/results/, docs/features/2026_11_28_spec_eval/spec.md
+
+**Owner OK:** 2026-11-29, smoke run only, capped at USD 2 per trial.
 
 ## Behavior
 
