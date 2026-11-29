@@ -18,5 +18,12 @@ class HandoffSkillTest(unittest.TestCase):
         self.assertRegex(resume, r"refuse it")
 
 
+class RunTestsSkillTest(unittest.TestCase):
+    def test_asks_before_running_in_a_repo_the_user_did_not_write(self):
+        text = skill_text("mayo-flow-run-tests")
+        self.assertRegex(
+            text, r"repo the user did not write.{0,200}ask the user before running")
+
+
 if __name__ == "__main__":
     unittest.main()
