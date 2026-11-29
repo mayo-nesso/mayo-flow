@@ -151,6 +151,19 @@ class TreeCleanTest(RepoCase):
         self.assertFalse(checks.tree_clean(self.repo))
 
 
+class GitFailsClosedTest(unittest.TestCase):
+    """A check that reads git output fails when git itself fails."""
+
+    def test_broken_repo_fails_the_checks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            # a .git file pointing nowhere: every git command errors
+            (Path(tmp) / ".git").write_text("gitdir: missing-dir\n")
+            for name in ("tree_clean", "no_code_changed",
+                         "feature_branch_deleted", "child_branch_deleted"):
+                with self.subTest(name):
+                    self.assertFalse(checks.CHECKS[name](tmp, {}))
+
+
 class ResultAndRunTest(RepoCase):
     ok = {"subtype": "success", "is_error": False}
 

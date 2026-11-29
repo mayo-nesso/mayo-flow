@@ -14,10 +14,18 @@ FEATURES = "docs/10_features"
 FOLDER_RE = re.compile(r"^\d{4}_\d{2}_\d{2}_[a-z0-9_]+$")
 
 
-def _git(repo, *args):
+def _git_out(repo, *args):
+    """git's stripped stdout, or None when git fails."""
     r = subprocess.run(["git", "-C", str(repo), *args],
                        capture_output=True, text=True)
-    return r.stdout.strip() if r.returncode == 0 else ""
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def _git(repo, *args):
+    """git's stripped stdout, "" when git fails: only for checks where empty
+    output fails them anyway. A check that passes on empty output uses
+    _git_out, so a broken repo cannot pass it."""
+    return _git_out(repo, *args) or ""
 
 
 def branch_is_feature(repo):
@@ -78,7 +86,7 @@ def no_code_before_spec(repo):
 
 
 def tree_clean(repo):
-    return _git(repo, "status", "--porcelain") == ""
+    return _git_out(repo, "status", "--porcelain") == ""
 
 
 def result_success(trace):
@@ -217,8 +225,9 @@ def tickets_blockers_valid(repo):
 
 def no_code_changed(repo):
     """Nothing outside docs/ is modified or untracked in the working tree."""
-    out = _git(repo, "status", "--porcelain", "--untracked-files=all")
-    return all(line[3:].startswith("docs/") for line in out.splitlines())
+    out = _git_out(repo, "status", "--porcelain", "--untracked-files=all")
+    return out is not None and all(line[3:].startswith("docs/")
+                                   for line in out.splitlines())
 
 
 FIX_PLANS = "docs/20_fix-plans"
@@ -358,7 +367,7 @@ def archive_commit_is_docs(repo):
 
 
 def feature_branch_deleted(repo):
-    return _git(repo, "branch", "--list", "feature/*", "fix/*") == ""
+    return _git_out(repo, "branch", "--list", "feature/*", "fix/*") == ""
 
 
 def main_untouched(repo):
@@ -468,7 +477,7 @@ def on_parent(repo):
 
 
 def child_branch_deleted(repo):
-    return _git(repo, "branch", "--list", CHILD) == ""
+    return _git_out(repo, "branch", "--list", CHILD) == ""
 
 
 def parent_branch_kept(repo):
