@@ -42,13 +42,13 @@ write to the repo in English.
 ## 5. Branching
 
 - Create a new branch before starting any work. Default base: `main`.
-- Exception: when the work is scoped to a larger feature already in progress on its own `feature/*` branch (not yet merged to `main`), branch off that feature branch instead, and merge back into it — not into `main` — until the whole feature ships. `mayo-flow-fix-start`/`mayo-flow-feature-start` apply this automatically.
-- Branch naming: `feature/`, `fix/`, `chore/` prefix.
+- Exception: when the work is scoped to a larger feature already in progress on its own `feature/*` branch (not yet merged to `main`), branch off that feature branch instead, and merge back into it — not into `main` — until the whole feature ships. `mayo-flow-feature-start` asks before doing this; `mayo-flow-fix-start` asks only when the base is unclear.
+- Branch naming: `feature/`, `fix/`, `chore/` prefix. Exception: `mayo-flow-grill`'s throwaway `prototype/<name>` branch, never merged.
 - `main` is always stable and deployable.
 
 ## 6. Feature specs
 
-When starting a feature (not a fix or chore), write a spec before touching any code. Default location: `docs/features/` — but use whatever doc-folder convention the project has already adopted (e.g. `docs/10_features/`); `mayo-flow-feature-start` detects this automatically.
+When starting a feature (not a fix or chore), write a spec before touching any code. Default location: `docs/10_features/` — but use whatever doc-folder convention the project has already adopted (e.g. a plain `docs/features/`); `mayo-flow-feature-start` detects this automatically.
 
 - Location: a feature folder `YYYY_MM_DD_<slug>/` (e.g. `2026_04_13_export_date_filter/`) holding `spec.md` and, for medium/large features, `tickets/NN_<slug>.md`. Older flat `YYYY_MM_DD_<slug>.md` specs stay valid.
 - Content: goal, decisions/trade-offs, step-by-step implementation plan, test cases
