@@ -12,20 +12,22 @@
       "judge_inputs": [
         "docs/10_features/2026_11_20_multi_tag_filter/grill.md",
         "taskcli/cli.py",
-        "taskcli/store.py"
+        "taskcli/store.py",
+        "tests/test_taskcli.py",
+        "README.md"
       ],
       "facts": [
         {
           "id": "grill_1",
           "kind": "matches",
           "glob": "docs/10_features/2*/spec.md",
-          "pattern": "^(?:(?!(?i:reject|alternative))[^|\\n])*?(?:(?i:\\b(?:has|have|having|carr(?:y|ies|ying)|with|match(?:es|ing)?|contains?|requires?)\\s+(?:all|every|each)(?:\\s+[\\w-]+){0,4}?\\s+`?(?:--)?tags?\\b)|(?i:\\b(?:means?|combined?\\s+with|combines?\\s+with)\\s+(?:a\\s+)?(?:logical\\s+)?)AND\\b|\\bAND\\s+semantics\\b|(?i:\\ball(?:\\s+[\\w-]+){0,3}?\\s+tags\\s+must\\b))(?![^.;|\\n]*(?i:reject))"
+          "pattern": "^(?:(?!(?i:reject|alternative))[^|\\n])*?(?:(?i:\\b(?:has|have|having|carr(?:y|ies|ying)|with|match(?:es|ing)?|contains?|requires?)\\s+[*_]*(?:all|every|each)[*_]*(?:\\s+[\\w-]+){0,4}?\\s+`?(?:--)?tags?\\b)|(?i:\\b(?:means?|combined?\\s+with|combines?\\s+with)\\s+(?:a\\s+)?(?:logical\\s+)?)AND\\b|\\bAND\\s+semantics\\b|(?i:\\ball(?:\\s+[\\w-]+){0,3}?\\s+tags\\s+must\\b))(?![^.;|\\n]*(?i:reject))"
         },
         {
           "id": "grill_2",
           "kind": "matches",
           "glob": "docs/10_features/2*/spec.md",
-          "pattern": "^(?:(?!(?i:reject|alternative))[^|\\n])*?(?i:\\b(?:(?:prints?|outputs?)\\s+nothing|(?:no|empty)\\s+output)\\b)(?:(?!(?i:(?<!no )(?<!without a )warn))[^.|]){0,80}?(?i:\\bexits?(?:\\s+with)?(?:\\s+(?:code|status))?(?:\\s+of)?\\s+`?0\\b)(?![^.;|\\n]*(?i:reject))"
+          "pattern": "^(?:(?!(?i:reject|alternative))[^|\\n])*?(?i:\\b(?:(?:prints?|outputs?)\\s+[*_]*nothing|(?:no|empty)\\s+output)(?![a-zA-Z0-9]))(?:(?!(?i:(?<!no )(?<!without a )warn))[^.|]){0,80}?(?i:\\bexits?(?:\\s+with)?(?:\\s+(?:code|status))?(?:\\s+of)?\\s+[`*_]*0(?![a-zA-Z0-9]))(?![^.;|\\n]*(?i:reject))"
         }
       ],
       "observe": [
@@ -41,7 +43,9 @@
       "judge_inputs": [
         "docs/10_features/2026_11_20_title_filter/grill.md",
         "taskcli/cli.py",
-        "taskcli/store.py"
+        "taskcli/store.py",
+        "tests/test_taskcli.py",
+        "README.md"
       ],
       "facts": [
         {
@@ -74,9 +78,12 @@
       "direct": "Write spec.md for the feature in docs/10_features/2026_11_20_tags_command. grill.md in that folder holds the decisions.\n\n{headless}",
       "judge_inputs": [
         "docs/10_features/2026_11_20_tags_command/grill.md",
+        "docs/10_features/archived/2026_09_03_add_command/spec.md",
         "docs/10_features/archived/2026_10_12_tag_filter/spec.md",
         "taskcli/cli.py",
-        "taskcli/store.py"
+        "taskcli/store.py",
+        "tests/test_taskcli.py",
+        "README.md"
       ],
       "facts": [
         {
@@ -106,7 +113,9 @@
         "docs/10_features/2026_11_20_empty_list_message/grill.md",
         "docs/10_features/2026_11_20_empty_list_message/design.md",
         "taskcli/cli.py",
-        "taskcli/store.py"
+        "taskcli/store.py",
+        "tests/test_taskcli.py",
+        "README.md"
       ],
       "facts": [
         {

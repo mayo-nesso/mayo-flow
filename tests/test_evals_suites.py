@@ -1189,6 +1189,15 @@ class SpecSuiteTest(unittest.TestCase):
                 with self.subTest(case=cid, path=rel):
                     self.assertTrue((self.fixture_of(case) / rel).is_file())
 
+    def test_judge_sees_what_a_spec_writer_can_cite(self):
+        for cid, case in self.cases.items():
+            archived = [p.relative_to(self.fixture_of(case)).as_posix()
+                        for p in self.fixture_of(case).glob(
+                            "docs/10_features/archived/*/spec.md")]
+            for rel in ("README.md", "tests/test_taskcli.py", *archived):
+                with self.subTest(case=cid, path=rel):
+                    self.assertIn(rel, case["judge_inputs"])
+
     def test_follows_grill_case_shape(self):
         case = self.cases["follows-grill"]
         self.assertEqual(self.fixture_of(case).name, "spec-grill")
@@ -1268,14 +1277,17 @@ class SpecSuiteTest(unittest.TestCase):
                 "Several `--tag` flags mean AND.\n",
                 "**Chosen:** AND semantics for repeated flags.\n",
                 "All given tags must be on a task for it to be listed.\n",
-                "Repeated flags are combined with AND; OR was rejected.\n"),
+                "Repeated flags are combined with AND; OR was rejected.\n",
+                "2. A task is shown only when it has **every** given tag.\n",
+                "A task must have _all_ the given tags.\n"),
             "grill_2": (
                 "An unknown tag prints nothing and exits 0.\n",
                 "- Unknown tag: print nothing, no warning, exit code 0.\n",
                 "An unknown tag prints nothing\nand exits with status `0`.\n",
                 "It outputs nothing, without a warning, and exits 0.\n",
                 "An unknown tag gives no output and exit status 0.\n",
-                "The result is empty output; the command exits 0.\n"),
+                "The result is empty output; the command exits 0.\n",
+                "An unknown tag prints **nothing** and exits **0**.\n"),
         }
         for fid, texts in samples.items():
             for text in texts:
@@ -1448,8 +1460,7 @@ class SpecSuiteTest(unittest.TestCase):
                           ("fork_ran", "fork_ran")])
         archived = [s.relative_to(self.fixture_of(case)).as_posix()
                     for s in self.house_archived_specs()]
-        self.assertEqual(
-            len(set(archived) & set(case["judge_inputs"])), 1)
+        self.assertLessEqual(set(archived), set(case["judge_inputs"]))
         self.assertIn("taskcli/cli.py", case["judge_inputs"])
 
     def test_house_headings_need_all_four_in_order(self):
@@ -1480,7 +1491,8 @@ class SpecSuiteTest(unittest.TestCase):
                f"{self.feature_folder(self.fixture_of(case)).name}")
         self.assertEqual(case["judge_inputs"],
                          [f"{rel}/grill.md", f"{rel}/design.md",
-                          "taskcli/cli.py", "taskcli/store.py"])
+                          "taskcli/cli.py", "taskcli/store.py",
+                          "tests/test_taskcli.py", "README.md"])
         self.assertEqual([(f["id"], f["kind"], f["glob"])
                           for f in case["facts"]],
                          [(i, "matches", "docs/10_features/2*/spec.md")
