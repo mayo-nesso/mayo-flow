@@ -1,6 +1,6 @@
 # 12. Real runs and results
 
-**Status:** todo
+**Status:** done
 **Blocked by:** 11
 **Touches:** evals/results/grill-prep.jsonl, evals/results/grill.jsonl, docs/features/2026_11_18_skill_evals/spec.md ("Grill evals results")
 
@@ -32,3 +32,12 @@ n=3 per cell, `recall` and `judge`, and the results written into the
 ## Tests
 
 - None (manual runs). The full suite stays green for any commit.
+
+## Result
+
+The smoke run changed the harness: the trial cost is now the cost of the last
+call (cumulative over the session), the resume loop waits for a decisions file
+and a reply with no open question, a per-case fixture crash was fixed, and
+`each_question_recommends` moved from facts to observations. The runs finished
+on 2026-11-30. The reading-rule outcome is "inconclusive at n=3". Total spend
+is about $19.7. See "Grill evals results" in the skill evals spec.

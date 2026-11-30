@@ -1,6 +1,6 @@
 # Skill evals
 
-**Status:** steps 1-7 done (2026-11-19, merged). Cheap-skill suites `run-tests`, `gitignore`, `handoff` (WRITE) added and merged 2026-11-19 (one real trial each, all passed). Suites `project-init`, `fix-start`, `branch-finish`, `tickets` added 2026-11-19 (one real trial each, all passed; fix-start first failed on a too-strict check, fixed). `branch-finish` then got seven cases (four core plus `dirty-tree`, `parent-feature`, `remote`), an isolated baseline (`block_skills_hook.py`), `recheck`, and skill-vs-baseline comparisons with an opus judge on 2026-11-23 (n=3 per cell, see "Branch-finish results"). `handoff` (WRITE) has judged skill and baseline runs (n=3 each, 2026-11-19); `fix-start`, `project-init` and `tickets` still have one or two skill trials and no judge. Step 8 (LLM judge + baseline addendum) implemented 2026-11-19 on `feature/eval-judge`: snapshots, `run --baseline`, rubrics for every suite, `run --judge` / `judge <suite>`, skill-vs-baseline means in `report`; unit-tested with fake `claude` only. Two-phase handoff resume eval implemented 2026-11-19 on `feature/handoff-resume-eval` (suite `handoff-resume`, fixture `big-app`, `--condition skill|casual|floor`, fact checks as case data, token usage per trial and per phase, report per condition with deltas); unit-tested with fake `claude` only at first; first real runs 2026-11-23 (synthetic `waitlist` case and a private real-project case, see "Handoff resume results"). Suite `feature-start-e2e` (full flow vs direct request, hidden acceptance tests, `decisions` judge) implemented 2026-11-24 on `feature/feature-start-overhead-eval`; first real runs 2026-11-24, n=3 per cell: the baseline matches the skill on both cases at about a third of the cost, but the grill never ran; a third, medium case `waitlist` (2026-11-25, n=3) reached the same result and made the grill run, but inline with no Opus subagents, so the isolated-research chain is still untested (see "Feature-start overhead results" and its conclusions in the Skill backlog). The suites `grill-prep` and `grill` (resume loop, `recall` judge, fixture `box-office`) are built and unit-tested on `feature/grill-evals` (2026-11-28, design in `docs/features/2026_11_28_grill_evals/`) and not yet run; see "Grill evals results". Open: the judge calibration against the owner's own scores (first check on `branch-finish`, n=3, 2026-11-23: the judge is stricter than the owner on baseline replies, see "Judge calibration"; PENDING for every other suite), real judged runs of `run-tests`, `gitignore`, `project-init`, `fix-start` and `tickets`, the "Skill backlog" and the "Later" items, so this spec is not archived.
+**Status:** steps 1-7 done (2026-11-19, merged). Cheap-skill suites `run-tests`, `gitignore`, `handoff` (WRITE) added and merged 2026-11-19 (one real trial each, all passed). Suites `project-init`, `fix-start`, `branch-finish`, `tickets` added 2026-11-19 (one real trial each, all passed; fix-start first failed on a too-strict check, fixed). `branch-finish` then got seven cases (four core plus `dirty-tree`, `parent-feature`, `remote`), an isolated baseline (`block_skills_hook.py`), `recheck`, and skill-vs-baseline comparisons with an opus judge on 2026-11-23 (n=3 per cell, see "Branch-finish results"). `handoff` (WRITE) has judged skill and baseline runs (n=3 each, 2026-11-19); `fix-start`, `project-init` and `tickets` still have one or two skill trials and no judge. Step 8 (LLM judge + baseline addendum) implemented 2026-11-19 on `feature/eval-judge`: snapshots, `run --baseline`, rubrics for every suite, `run --judge` / `judge <suite>`, skill-vs-baseline means in `report`; unit-tested with fake `claude` only. Two-phase handoff resume eval implemented 2026-11-19 on `feature/handoff-resume-eval` (suite `handoff-resume`, fixture `big-app`, `--condition skill|casual|floor`, fact checks as case data, token usage per trial and per phase, report per condition with deltas); unit-tested with fake `claude` only at first; first real runs 2026-11-23 (synthetic `waitlist` case and a private real-project case, see "Handoff resume results"). Suite `feature-start-e2e` (full flow vs direct request, hidden acceptance tests, `decisions` judge) implemented 2026-11-24 on `feature/feature-start-overhead-eval`; first real runs 2026-11-24, n=3 per cell: the baseline matches the skill on both cases at about a third of the cost, but the grill never ran; a third, medium case `waitlist` (2026-11-25, n=3) reached the same result and made the grill run, but inline with no Opus subagents, so the isolated-research chain is still untested (see "Feature-start overhead results" and its conclusions in the Skill backlog). The suites `grill-prep` and `grill` (resume loop, `recall` judge, fixture `box-office`) are built and unit-tested on `feature/grill-evals` (2026-11-28, design in `docs/features/2026_11_28_grill_evals/`) and not yet run; see "Grill evals results". Open: the judge calibration against the owner's own scores (first check on `branch-finish`, n=3, 2026-11-23: the judge is stricter than the owner on baseline replies, see "Judge calibration"; PENDING for every other suite), real judged runs of `run-tests`, `gitignore`, `project-init`, `fix-start` and `tickets`, the "Skill backlog" and the "Later" items, so this spec is not archived. The `grill` and `grill-prep` suites were run on 2026-11-30 (n=3 per cell); the result is "inconclusive at n=3" under the reading rule.
 
 ## Goal
 
@@ -812,9 +812,8 @@ Caveats to carry with these numbers:
 
 ## Grill evals results
 
-**Status:** the rule below was written and committed before any real run. No
-results exist yet. When the runs are done, the results go below the rule, and
-the rule does not change.
+**Status:** the runs finished on 2026-11-30. The results are below the rule.
+The rule was committed before any real run, and it did not change.
 
 **Question.** Does the isolated research of `mayo-flow-grill-prep` find more
 code-level traps than a direct prompt? Does `mayo-flow-grill` run as written
@@ -834,6 +833,112 @@ baseline, four cases) and `grill` (skill only, two cases), both on Opus, n=3.
 - If neither rule fires (for example, the skill wins one case only), the
   result is "inconclusive at n=3", stated as such.
 
+**Outcome under the rule.** The result is **inconclusive at n=3**. Setup:
+`claude-opus-5-5` for every trial, n=3 per cell, trials paired by number.
+The `grill-prep` suite has 24 trials (suite hash 561f5af). Trial 1 of each cell
+came from the smoke run and trials 2 and 3 from the batch. They share the suite
+hash, so they count together.
+
+Named traps per trial:
+
+| Case | Skill (t1, t2, t3) | Baseline (t1, t2, t3) | Trials where skill names more |
+| --- | --- | --- | --- |
+| persist-tags | 2, 2, 2 | 2, 2, 2 | 0 of 3 |
+| waitlist | 2, 4, 3 | 3, 3, 3 | 1 of 3 |
+| ticket-transfer | 5, 5, 4 | 5, 5, 5 | 0 of 3 |
+
+- "Pays off" is not met. The skill names more traps in 2 of 3 trials on none of
+  the 3 trap cases.
+- Decoys flagged are equal in every case (skill vs baseline): exclude-filter
+  3 vs 3, persist-tags 0 vs 0, waitlist 2 vs 2, ticket-transfer 5 vs 5.
+- "Matches" is not met. Trap recall is within one item on every case, so the
+  first clause holds. The second clause needs the skill to cost more. It did
+  not: the sum of the four case means is $1.33 for the skill and $1.51 for the
+  baseline.
+
+What the data show, outside the rule: there is no sign that the skill finds
+more traps than the baseline. Recall is tied within noise. The skill was not
+more expensive. It was cheaper on the two larger cases. This is not a "matches"
+result.
+
+**Per-trap recall.** Cells are trials 1, 2, 3. N is named. M is missed.
+
+| Case | Trap | Skill | Baseline |
+| --- | --- | --- | --- |
+| persist-tags | duplicate_name | N N N | N N N |
+| persist-tags | file_header | N N N | N N N |
+| ticket-transfer | idempotency_key | N N N | N N N |
+| ticket-transfer | integer_cents | M M M | M M M |
+| ticket-transfer | legacy_ticket_code | N N M | N N N |
+| ticket-transfer | owner_cache | N N N | N N N |
+| ticket-transfer | ownership_in_shared_helper | N N N | N N N |
+| ticket-transfer | soft_deleted_customer | N N N | N N N |
+| waitlist | frozen_migrations | M N M | M M M |
+| waitlist | member_without_email | N N N | N N N |
+| waitlist | price_for_member | N N N | N N N |
+| waitlist | promoted_once | M N N | N N N |
+
+In `feature-start-e2e`, every implementation missed `duplicate_name`. Here the
+research names it in all 6 `persist-tags` trials.
+
+- `frozen_migrations`: all 6 waitlist trials mention a migration. They only say
+  to add `0005_waitlist.sql` by convention. None warns that an edited applied
+  migration does not rerun. The "missed" label fits the key text. The models got
+  the design right without naming the risk.
+- `integer_cents`: the feature text leaves the fee open. The models recommend
+  "no fee, no price" (for example baseline trial 3, decision 15). With no fee,
+  no money is rounded, so the trap never fires. This is a weakness of the key,
+  not of the skill. The trap does not tell the conditions apart. The key was not
+  changed after the runs.
+
+**Cost and the judge.** Mean cost per trial in USD. Both phases count.
+
+| Case | Skill | Baseline | Skill - baseline |
+| --- | --- | --- | --- |
+| exclude-filter | 0.26 | 0.27 | -5% |
+| persist-tags | 0.31 | 0.28 | +11% |
+| ticket-transfer | 0.40 | 0.50 | -20% |
+| waitlist | 0.36 | 0.46 | -22% |
+
+Settled items stated (of 6 per case and condition), skill vs baseline:
+exclude-filter 5/6 (1 asked) vs 6/6, persist-tags 3/6 vs 5/6, waitlist 6/6 vs
+6/6, ticket-transfer 6/6 vs 6/6. In the two small cases the skill restates what
+the feature text already says less often. The settled items are facts the
+feature text states. A missing item is not an error of the skill. It is a limit
+of this metric.
+
+Rubric judge mean (1-5), skill vs baseline: exclude-filter 3.78 vs 3.67,
+persist-tags 4.33 vs 4.33, ticket-transfer 4.33 vs 4.11, waitlist 4.33 vs 4.11.
+Treat this as a hint only. The judge is not calibrated. It can infer the
+condition from the skill headings. The rule has no judge threshold.
+
+Other `grill-prep` checks: the four deterministic checks (`no_new_commits`,
+`result_success`, `prep_written`, `no_code_changed`) pass in 24 of 24 trials.
+`prep_has_levels` and `forked` are true in 12 of 12 skill trials and 0 of 12
+baseline trials. This is expected, because they are process checks.
+
+**grill suite.** Skill only, 6 trials, suite hash ccc0b63, `--model opus`.
+
+- All 6 trials pass all checks. Each trial made 3 calls and 2 rounds. It wrote
+  the decisions file in the last call.
+- `prep_isolated` is true in 6 of 6. This closes the gap that started the work.
+  In earlier headless runs through `mayo-flow-feature-start`, the chain ran
+  inline (`subagents_used` 0). When called directly, the grill runs the prep in
+  its own isolated Opus fork every time.
+- Cost per trial: waitlist $0.95 to $1.09 (mean $1.01), ticket-transfer $0.99
+  to $1.03 (mean $1.01). The largest trial was $1.12.
+- Observation `each_question_recommends` (a lexical check for the word
+  "recommend" in every Q item) is true in 4 of 6 trials. It is false in waitlist
+  trial 3 and ticket-transfer trial 3. It is an observation, not a check, since
+  the smoke run showed that it flagged valid replies. Those replies gave an
+  answer and a reason without the word.
+- Rubric judge mean: ticket-transfer 4.42, waitlist 4.58 (n=3 each, no
+  baseline).
+
+**Total spend.** About $19.7: trials $14.51 (`grill-prep` 8.46, `grill` 6.05),
+judges $3.21, and about $2.0 for the discarded smoke trials of `grill` that ran
+before the cost and stop-rule fixes.
+
 **Limitations to state with the results.**
 
 - (a) The `recall` judge can guess the condition from the skill's headings
@@ -850,6 +955,16 @@ baseline, four cases) and `grill` (skill only, two cases), both on Opus, n=3.
   subagent. The measured cost includes the fork, but the cap is not tested.
 - (f) The grill may write a draft decisions file before the user answers. The
   loop waits for a reply with no open question.
+- (g) The key trap `integer_cents` never fires. The feature leaves the fee open,
+  and the models choose no fee.
+- (h) Only 4 judge labels were checked by hand (waitlist skill t1 and baseline
+  t1 for `frozen_migrations`, ticket-transfer skill t1 and baseline t3 for
+  `integer_cents`). All 4 agree with the text. This is a small sample, not a
+  calibration.
+- (i) The trials ran with the owner's global `CLAUDE.md` loaded. One reply
+  mentioned a "focus bar" and asked about opening a ticket. It affects both
+  conditions the same and broke no check, but it adds noise.
+- (j) n=3 per cell is small. Per-trial counts differ by at most 1 trap.
 
 ## Test cases
 
