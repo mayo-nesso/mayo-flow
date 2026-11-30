@@ -843,9 +843,11 @@ baseline, four cases) and `grill` (skill only, two cases), both on Opus, n=3.
 - (c) In `ticket-transfer`, the traps `ownership_in_shared_helper` and
   `owner_cache` also show as patterns in the neighbouring ticket code. Recall
   on them measures noticing conventions.
-- (d) Two points are unverified: whether the `total_cost_usd` of a resumed call
-  is cumulative (the summed cost would count it twice), and whether
-  `--max-budget-usd` counts the forked subagent.
+- (d) The `total_cost_usd` of a resumed call is cumulative over the session.
+  This was measured on a real trial (calls reported 0.794, 0.869 and 1.116 USD)
+  and the runner handles it: the trial cost is the cost of the last call.
+- (e) One point is unverified: whether `--max-budget-usd` counts the forked
+  subagent. The measured cost includes the fork, but the cap is not tested.
 
 ## Test cases
 

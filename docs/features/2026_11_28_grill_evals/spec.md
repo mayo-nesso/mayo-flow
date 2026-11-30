@@ -228,6 +228,9 @@ and a baseline for the `grill` suite (decision 8).
     call only or the whole session. If it is cumulative, summing
     overcounts. The smoke trial must check this against one manual run
     before the batch (step 10).
+  - **Changed after the smoke run:** the cost is cumulative (measured: 0.794,
+    0.869, 1.116 USD). The trial cost is the cost of the last call, and the
+    budget left is the budget minus the latest cost.
   - **Unverified:** whether `--max-budget-usd` counts the forked subagent's
     cost. The summed trace cost is recorded either way.
 

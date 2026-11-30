@@ -1316,8 +1316,11 @@ if os.environ.get("FAKE_FORK_ON") == str(n):
     print(json.dumps({{"type": "assistant", "parent_tool_use_id":
                        "forked-command-my-skill", "message": {{"content": []}}}}))
 q = "Q1 " if os.environ.get("FAKE_Q") else ""
+# The cost is cumulative over the session, as a real resumed call reports it.
+costs = os.environ.get("FAKE_COSTS")
+cost = float(costs.split(",")[n - 1]) if costs else 0.5 * n
 print(json.dumps({{"type": "result", "subtype": "success", "is_error": False,
-                   "result": "%sreply %d" % (q, n), "total_cost_usd": 0.5,
+                   "result": "%sreply %d" % (q, n), "total_cost_usd": cost,
                    "duration_ms": 10, "num_turns": 3,
                    "permission_denials": []}}))
 """
@@ -1354,7 +1357,7 @@ class ResumeLoopTest(unittest.TestCase):
                                          "FAKE_LOG": str(self.log)})
         p.start()
         self.addCleanup(p.stop)
-        for var in ("FAKE_WRITE_ON", "FAKE_FORK_ON", "FAKE_Q"):
+        for var in ("FAKE_WRITE_ON", "FAKE_FORK_ON", "FAKE_Q", "FAKE_COSTS"):
             os.environ.pop(var, None)
 
     def write_case(self, case):
@@ -1416,12 +1419,33 @@ class ResumeLoopTest(unittest.TestCase):
         for n, entry in enumerate(rec["calls"], 1):
             self.assertTrue(entry["trace_path"].endswith(f".call{n}.jsonl"))
             self.assertTrue((self.evals.parent / entry["trace_path"]).is_file())
+            # The raw cumulative cost of each call (0.5, 1.0, 1.5).
             self.assertEqual((entry["cost_usd"], entry["num_turns"]),
-                             (0.5, 3))
+                             (0.5 * n, 3))
             self.assertIsNone(entry["error"])
         self.assertEqual(rec["trace_path"], rec["calls"][-1]["trace_path"])
+        # Cost is the last cumulative value; turns and time are sums.
         self.assertEqual((rec["cost_usd"], rec["num_turns"],
                           rec["duration_ms"]), (1.5, 9, 30))
+
+    def test_trial_cost_is_the_cost_of_the_last_call(self):
+        os.environ["FAKE_WRITE_ON"] = "3"
+        os.environ["FAKE_COSTS"] = "0.5,0.6,0.9"
+        self.cli("run", "my-suite")
+        (rec,) = self.results()
+        self.assertEqual(rec["cost_usd"], 0.9)
+        self.assertEqual([c["cost_usd"] for c in rec["calls"]],
+                         [0.5, 0.6, 0.9])
+
+    def test_budget_left_is_the_budget_minus_the_latest_cumulative_cost(self):
+        os.environ["FAKE_WRITE_ON"] = "3"
+        os.environ["FAKE_COSTS"] = "0.5,0.6,0.9"
+        self.cli("run", "my-suite", "--max-budget-usd", "2")
+        budgets = []
+        for c in self.calls():
+            argv = c["argv"]
+            budgets.append(argv[argv.index("--max-budget-usd") + 1])
+        self.assertEqual(budgets, ["2", "1.5", "1.4"])
 
     def test_baseline_is_refused_on_a_resume_case(self):
         for args in (["--baseline"], ["--condition", "baseline"]):
@@ -1477,7 +1501,8 @@ class ResumeLoopTest(unittest.TestCase):
         for c in self.calls():
             argv = c["argv"]
             budgets.append(argv[argv.index("--max-budget-usd") + 1])
-        # 0.5 is spent per call: the loop stops once no budget is left.
+        # The cost is cumulative (0.5, 1.0, 1.5): the loop stops once no
+        # budget is left.
         self.assertEqual(budgets, ["1.25", "0.75", "0.25"])
 
     def test_each_call_gets_the_time_left_and_the_loop_stops_at_zero(self):

@@ -253,9 +253,13 @@ def _both_phases(first, second):
 
 
 def _all_calls(traces):
-    """The last trace summary with cost, turns, time and tokens summed over
-    all calls of a resume trial."""
-    return functools.reduce(_both_phases, traces)
+    """The last trace summary with turns, time and tokens summed over all
+    calls of a resume trial. The cost is not summed: the cost of a resumed
+    call is cumulative, so the trial cost is the last cost reported."""
+    total = functools.reduce(_both_phases, traces)
+    costs = [t["cost_usd"] for t in traces if t.get("cost_usd") is not None]
+    total["cost_usd"] = costs[-1] if costs else None
+    return total
 
 
 def _parse(trace_path):
@@ -313,7 +317,8 @@ def _run_resume(resume, prompt, *, repo, trace_path, claude_bin, call,
                               resume_id=session_id, **call_args)
         error = _invoke(cmd, repo, path, time_left)
         summary = _parse(path)
-        spent += summary.get("cost_usd") or 0
+        # The reported cost is cumulative over the session: keep the latest.
+        spent = summary.get("cost_usd") or spent
         calls.append((path, summary, error))
         if error or any(repo.glob(resume["until"])):
             break
@@ -454,6 +459,7 @@ def run_trial(*, name, case, suite, suite_hash, trial, evals_dir, repo_root,
                                   else error)}
         trace = _both_phases(first, trace)
     if resumed:
+        # Each call's cost_usd is the raw value: cumulative over the session.
         extra = {"calls": [_phase(t, rel(p), e) for p, t, e in resumed]}
         trace = _resume_trace([t for _, t, _ in resumed])
     skill_dir = Path(repo_root) / skill
