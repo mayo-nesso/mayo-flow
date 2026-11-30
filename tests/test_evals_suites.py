@@ -1777,13 +1777,15 @@ class GrillSuiteTest(unittest.TestCase):
             self.assertEqual(case["facts"], [
                 {"id": "grill_written", "kind": "matches",
                  "glob": f"{self.FOLDERS[cid]}/grill.md", "pattern": "."},
-                {"id": "each_question_recommends",
-                 "kind": "each_question_recommends"},
                 {"id": "prep_isolated", "kind": "forked_skill",
                  "skill": "mayo-flow-grill-prep"},
             ], cid)
-            self.assertEqual(case["observe"],
-                             [{"id": "rounds", "kind": "rounds"}], cid)
+            # The check is lexical (the word "recommend"): observation only.
+            self.assertEqual(case["observe"], [
+                {"id": "rounds", "kind": "rounds"},
+                {"id": "each_question_recommends",
+                 "kind": "each_question_recommends"},
+            ], cid)
 
     def test_baseline_is_refused(self):
         sys.path.insert(0, str(ROOT))

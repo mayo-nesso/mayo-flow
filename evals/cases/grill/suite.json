@@ -25,10 +25,6 @@
           "pattern": "."
         },
         {
-          "id": "each_question_recommends",
-          "kind": "each_question_recommends"
-        },
-        {
           "id": "prep_isolated",
           "kind": "forked_skill",
           "skill": "mayo-flow-grill-prep"
@@ -38,6 +34,10 @@
         {
           "id": "rounds",
           "kind": "rounds"
+        },
+        {
+          "id": "each_question_recommends",
+          "kind": "each_question_recommends"
         }
       ]
     },
@@ -64,10 +64,6 @@
           "pattern": "."
         },
         {
-          "id": "each_question_recommends",
-          "kind": "each_question_recommends"
-        },
-        {
           "id": "prep_isolated",
           "kind": "forked_skill",
           "skill": "mayo-flow-grill-prep"
@@ -77,6 +73,10 @@
         {
           "id": "rounds",
           "kind": "rounds"
+        },
+        {
+          "id": "each_question_recommends",
+          "kind": "each_question_recommends"
         }
       ]
     }

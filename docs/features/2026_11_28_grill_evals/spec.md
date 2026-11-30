@@ -332,6 +332,10 @@ and a baseline for the `grill` suite (decision 8).
   "numbered Q1..Qn", so this is a real deviation, but read one reply before
   blaming the skill. `recheck` recomputes only `TRACE_CHECKS` from the last
   call's trace; the new kinds are facts, so `recheck` leaves them alone.
+- **Changed after the smoke run:** `each_question_recommends` is lexical and
+  gave a false failure: a valid reply gave each question a proposed answer and
+  "Why:" without the word "recommended". It moved from `facts` to `observe`
+  in both cases. The rubric still judges the recommendations.
 
 ### 15. Reading rule, set before any run (grill decision 12)
 
