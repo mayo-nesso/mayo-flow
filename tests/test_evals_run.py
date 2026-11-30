@@ -261,6 +261,22 @@ class RunnerTest(unittest.TestCase):
             self.cli("run", "my-suite")
         self.assertEqual(prep.call_args.args[0].name, "other")
 
+    def test_suite_without_fixture_works_when_the_case_has_one(self):
+        self.write_suite({"skill": "my-skill",
+                          "cases": [{"id": "c1", "prompt": "/my-skill do it",
+                                     "fixture": "fx"}]})
+        self.cli("run", "my-suite")
+        (rec,) = self.results()
+        self.assertEqual(rec["case_id"], "c1")
+
+    def test_case_without_fixture_uses_the_suite_fixture(self):
+        self.write_suite({"skill": "my-skill", "fixture": "fx",
+                          "cases": [{"id": "c1", "prompt": "/my-skill do it"}]})
+        with mock.patch.object(run, "prepare_fixture",
+                               wraps=run.prepare_fixture) as prep:
+            self.cli("run", "my-suite")
+        self.assertEqual(prep.call_args.args[0].name, "fx")
+
     def test_claude_invocation(self):
         self.cli("run", "my-suite", "--model", "m", "--max-budget-usd", "2")
         seen = json.loads(self.out.read_text())

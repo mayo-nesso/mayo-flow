@@ -359,8 +359,11 @@ def run_trial(*, name, case, suite, suite_hash, trial, evals_dir, repo_root,
     error, phase1, first, resumed = None, None, {}, []
     with tempfile.TemporaryDirectory() as tmp:
         repo = Path(tmp) / "fixture"
+        # Read the suite fixture only when the case has none: a suite may
+        # set the fixture per case and have no top-level key.
+        fixture = case["fixture"] if "fixture" in case else suite["fixture"]
         prepare_fixture(
-            evals_dir / "fixtures" / case.get("fixture", suite["fixture"]),
+            evals_dir / "fixtures" / fixture,
             repo, run_setup=case.get("fixture_setup", True))
         if hermetic and plain:
             # No skills to block in the fixture, and project settings hide
