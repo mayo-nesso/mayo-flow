@@ -1,6 +1,8 @@
 # Grill evals
 
-**Status:** spec written 2026-11-28. Nothing implemented yet.
+**Status:** done. **Completed:** 2026-11-30. Parent spec:
+`docs/features/2026_11_18_skill_evals/spec.md` (section "Grill evals
+results").
 
 ## Goal
 
@@ -235,6 +237,10 @@ and a baseline for the `grill` suite (decision 8).
     call 1, before the user answered, so the loop stopped after one call. The
     loop now stops when a file matches `until` and the last reply holds no
     `Q<n>` item.
+  - **Changed during the build:** each case sets `until` to the exact
+    `grill.md` path named in its prompt, not to `docs/10_features/*/grill.md`.
+    The loop cannot stop on the file of another case. The loop also stops
+    after a failed call, and when a call has no session id to resume.
   - **Unverified:** whether `--max-budget-usd` counts the forked subagent's
     cost. The summed trace cost is recorded either way.
 
@@ -336,6 +342,10 @@ and a baseline for the `grill` suite (decision 8).
   gave a false failure: a valid reply gave each question a proposed answer and
   "Why:" without the word "recommended". It moved from `facts` to `observe`
   in both cases. The rubric still judges the recommendations.
+- **Changed during the build:** a `Q<n>` item is a line that starts with
+  `Q<n>`, after optional list, quote or heading marks (`-`, `*`, `>`, `#`).
+  `run_trial` reads the suite `fixture` only when a case has none, because
+  the two new suites set the fixture per case.
 
 ### 15. Reading rule, set before any run (grill decision 12)
 
