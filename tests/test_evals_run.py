@@ -1315,7 +1315,8 @@ if os.environ.get("FAKE_WRITE_ON") == str(n):
 if os.environ.get("FAKE_FORK_ON") == str(n):
     print(json.dumps({{"type": "assistant", "parent_tool_use_id":
                        "forked-command-my-skill", "message": {{"content": []}}}}))
-q = "Q1 " if os.environ.get("FAKE_Q") else ""
+# FAKE_Q is the number of calls that ask questions, counted from the first.
+q = "Q1 one\\nQ2 two\\n" if n <= int(os.environ.get("FAKE_Q", "0")) else ""
 # The cost is cumulative over the session, as a real resumed call reports it.
 costs = os.environ.get("FAKE_COSTS")
 cost = float(costs.split(",")[n - 1]) if costs else 0.5 * n
@@ -1386,6 +1387,23 @@ class ResumeLoopTest(unittest.TestCase):
         os.environ["FAKE_WRITE_ON"] = "3"
         self.cli("run", "my-suite")
         self.assertEqual(len(self.calls()), 3)
+
+    def test_a_draft_file_does_not_stop_a_loop_whose_reply_still_asks(self):
+        os.environ["FAKE_WRITE_ON"] = "1"
+        os.environ["FAKE_Q"] = "2"  # calls 1 and 2 ask Q1..Q2, call 3 asks nothing
+        self.cli("run", "my-suite")
+        self.assertEqual(len(self.calls()), 3)
+
+    def test_file_and_a_reply_without_questions_stop_the_loop(self):
+        os.environ["FAKE_WRITE_ON"] = "1"
+        self.cli("run", "my-suite")
+        self.assertEqual(len(self.calls()), 1)
+
+    def test_max_calls_still_stops_a_loop_that_keeps_asking(self):
+        os.environ["FAKE_WRITE_ON"] = "1"
+        os.environ["FAKE_Q"] = "99"
+        self.cli("run", "my-suite")
+        self.assertEqual(len(self.calls()), 4)
 
     def test_later_calls_resume_the_session_with_the_reply(self):
         os.environ["FAKE_WRITE_ON"] = "3"
@@ -1476,14 +1494,14 @@ class ResumeLoopTest(unittest.TestCase):
 
     def test_replies_hold_one_reply_per_call_in_order(self):
         os.environ["FAKE_WRITE_ON"] = "3"
-        os.environ["FAKE_Q"] = "1"
+        os.environ["FAKE_Q"] = "2"
         self.write_case(dict(RESUME_CASE, facts=[
             {"id": "rounds", "kind": "rounds"},
             {"id": "recommends", "kind": "each_question_recommends"}]))
         self.cli("run", "my-suite")
         (rec,) = self.results()
-        self.assertEqual(rec["checks"]["rounds"], 3)
-        # Q1 items in the replies carry no "recommend": one per call.
+        self.assertEqual(rec["checks"]["rounds"], 2)
+        # The Q items in the replies carry no "recommend".
         self.assertIs(rec["checks"]["recommends"], False)
 
     def test_snapshot_result_text_is_every_reply_in_order(self):

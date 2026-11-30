@@ -848,6 +848,8 @@ baseline, four cases) and `grill` (skill only, two cases), both on Opus, n=3.
   and the runner handles it: the trial cost is the cost of the last call.
 - (e) One point is unverified: whether `--max-budget-usd` counts the forked
   subagent. The measured cost includes the fork, but the cap is not tested.
+- (f) The grill may write a draft decisions file before the user answers. The
+  loop waits for a reply with no open question.
 
 ## Test cases
 

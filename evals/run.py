@@ -33,7 +33,7 @@ from pathlib import Path
 
 from evals import (block_skills_hook, judge, mutant as mutant_mod, record,
                    recheck, snapshot)
-from evals.checks import CASE_TRACE_KEYS, fact_checks, run_checks
+from evals.checks import CASE_TRACE_KEYS, Q_ITEM_RE, fact_checks, run_checks
 from evals.claude_env import claude_env
 from evals.report import load_results, render_report
 from evals.skillref import WORKING_TREE
@@ -288,8 +288,8 @@ def _run_resume(resume, prompt, *, repo, trace_path, claude_bin, call,
                 timeout):
     """The calls of a resume case: the first call runs `prompt`, each next
     one resumes the session with the reply. Stops when a file matches
-    `until`, at `max_calls`, after a failed call, or when the budget or the
-    time of the trial is used up. Each call gets the budget and the time
+    `until` and the last reply holds no `Q<n>` item, at `max_calls`, after a
+    failed call, or when the budget or the time of the trial is used up. Each call gets the budget and the time
     that are left.
     Returns a list of (path, trace summary, error), one per call."""
     calls = []
@@ -320,7 +320,10 @@ def _run_resume(resume, prompt, *, repo, trace_path, claude_bin, call,
         # The reported cost is cumulative over the session: keep the latest.
         spent = summary.get("cost_usd") or spent
         calls.append((path, summary, error))
-        if error or any(repo.glob(resume["until"])):
+        # A draft file may come before the user answers: wait for a reply
+        # that holds no open question.
+        asks = Q_ITEM_RE.search(summary.get("result_text") or "")
+        if error or (any(repo.glob(resume["until"])) and not asks):
             break
     return calls
 
