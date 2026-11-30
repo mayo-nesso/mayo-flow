@@ -1302,7 +1302,7 @@ class AgentRolesRunTest(unittest.TestCase):
 
 
 FAKE_RESUME = """#!{python}
-import json, os, sys
+import json, os, sys, time
 from pathlib import Path
 log = Path(os.environ["FAKE_LOG"])
 with log.open("a") as f:
@@ -1324,6 +1324,10 @@ print(json.dumps({{"type": "result", "subtype": "success", "is_error": False,
                    "result": "%sreply %d" % (q, n), "total_cost_usd": cost,
                    "duration_ms": 10, "num_turns": 3,
                    "permission_denials": []}}))
+if os.environ.get("FAKE_LINGER_ON") == str(n):
+    # Like a pending ScheduleWakeup: the reply is final, the process stays.
+    sys.stdout.flush()
+    time.sleep(30)
 """
 
 RESUME_CASE = {
@@ -1358,7 +1362,8 @@ class ResumeLoopTest(unittest.TestCase):
                                          "FAKE_LOG": str(self.log)})
         p.start()
         self.addCleanup(p.stop)
-        for var in ("FAKE_WRITE_ON", "FAKE_FORK_ON", "FAKE_Q", "FAKE_COSTS"):
+        for var in ("FAKE_WRITE_ON", "FAKE_FORK_ON", "FAKE_Q", "FAKE_COSTS",
+                    "FAKE_LINGER_ON"):
             os.environ.pop(var, None)
 
     def write_case(self, case):
@@ -1419,6 +1424,25 @@ class ResumeLoopTest(unittest.TestCase):
     def test_loop_stops_at_max_calls_when_the_file_never_appears(self):
         self.cli("run", "my-suite")
         self.assertEqual(len(self.calls()), 4)
+
+    def test_a_resumed_call_that_lingers_after_its_final_result_is_stopped(self):
+        # Call 2, not call 1, keeps the process alive after its result.
+        # `_invoke` must stop it, and the loop must go on to call 3.
+        os.environ["FAKE_WRITE_ON"] = "3"
+        os.environ["FAKE_LINGER_ON"] = "2"
+        stderr = io.StringIO()
+        start = time.monotonic()
+        with mock.patch.object(run, "SETTLE_SECONDS", 1, create=True), \
+                contextlib.redirect_stderr(stderr):
+            self.cli("run", "my-suite", "--timeout", "20")
+        self.assertLess(time.monotonic() - start, 10)
+        self.assertEqual(len(self.calls()), 3)
+        (rec,) = self.results()
+        self.assertIsNone(rec["error"])
+        self.assertEqual([c["error"] for c in rec["calls"]], [None] * 3)
+        self.assertEqual(stderr.getvalue().count(
+            "claude did not exit after its final result; stopped it"), 1)
+        self.assertIn(".call2.jsonl", stderr.getvalue())
 
     def test_a_failed_call_stops_the_loop(self):
         (self.tmp / "claude").write_text(
