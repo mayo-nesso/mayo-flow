@@ -1444,6 +1444,31 @@ class ResumeLoopTest(unittest.TestCase):
             "claude did not exit after its final result; stopped it"), 1)
         self.assertIn(".call2.jsonl", stderr.getvalue())
 
+    def test_hermetic_flags_reach_every_call_of_the_loop(self):
+        # A CLAUDE.md scenario makes the trial hermetic: `run_trial` adds
+        # the setting flags to the shared call. Call 1 and each `--resume`
+        # call must carry them.
+        scen = self.evals / "claude-md"
+        scen.mkdir()
+        (scen / "owner.md").write_text("owner rules\n")
+        self.write_case(RESUME_CASE)
+        suite_path = self.evals / "cases" / "my-suite" / "suite.json"
+        suite = json.loads(suite_path.read_text())
+        suite["claude_md"] = "owner"
+        suite_path.write_text(json.dumps(suite))
+        os.environ["FAKE_WRITE_ON"] = "3"
+        self.cli("run", "my-suite")
+        calls = self.calls()
+        self.assertEqual(len(calls), 3)
+        self.assertNotIn("--resume", calls[0]["argv"])
+        for call in calls:
+            argv = call["argv"]
+            self.assertIn("--setting-sources", argv)
+            i = argv.index("--setting-sources")
+            self.assertEqual(argv[i + 1], "project")
+        for call in calls[1:]:
+            self.assertIn("--resume", call["argv"])
+
     def test_a_failed_call_stops_the_loop(self):
         (self.tmp / "claude").write_text(
             FAKE_RESUME.format(python=sys.executable)
