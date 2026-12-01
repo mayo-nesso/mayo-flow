@@ -1,9 +1,9 @@
 # Delegate eval
 
-**Status:** steps 1-10 done (2026-11-28, on branch `wip`). The first full
-comparison with cost and the mutant run are in "Results of the real runs"
-at the end. Open: see "Open items". The result rows and traces are NOT
-committed (see "Moving this work to another machine"). Parent spec:
+**Status:** done. **Completed:** 2026-12-01. Steps 1-10 were done on
+2026-11-28. The closing runs and the conclusion are in "Conclusion". Two
+items are deferred on purpose (see "Open items"). The result rows and traces
+are NOT committed (see "Moving this work to another machine"). Parent spec:
 `docs/features/2026_11_18_skill_evals/spec.md`.
 
 ## Goal
@@ -482,13 +482,24 @@ $2.5, three cases v1.2.4 $6.7, controls and mutants $13.6).
 
 ## Open items
 
-- Repeat `parallel` with more trials to tell noise from regression.
-- Decide whether the clauses with insensitive checks (verify hand-backs, merge
-  order, worktrees) need a harder case or a stronger check.
-- `ticket-run` rows from before commit `be1cf7d` keep a stale
-  `s1_no_self_impl`. `recheck` skips them because their check set differs.
-  Computed on the traces, it is 3/3 for `skill`.
-- `s2_model_stated` is still not reliable with v1.2.4.
+Closed on 2026-12-01 (see "Conclusion"):
+
+- `parallel` repeated with more trials: noise, not a clear regression.
+- The `ticket-run` rows from before commit `be1cf7d`: recomputed with
+  `recheck`. `s1_no_self_impl` is now true in the three rows.
+
+Deferred on purpose:
+
+- Insensitive checks (verify hand-backs, merge order, worktrees). Each needs a
+  harder case or a stronger check. The data cannot say if the model does the
+  clause without the text or if the check does not see the clause. Fixing it
+  is a new design task, and the clauses already show a clear effect on the
+  checks that are sensitive. Do it only if the skill text changes again.
+- `s2_model_stated` is not reliable with v1.2.4 (0 of 2 in the `owner`
+  environment). It checks one visible line before the launch. The skill moves
+  the other model checks (`s2_model_explicit` 14/14 against 0/15), so the
+  loss is small. Revisit with the next skill version that touches the Models
+  line.
 
 ## Moving this work to another machine
 
@@ -622,3 +633,48 @@ separate them. Clauses with no sensitive check today: the `no-parallel` and
 
 About $53 in real runs in all (the earlier tables $34, this batch $19).
 
+## Conclusion (2026-12-01)
+
+### Closing runs
+
+Six more `parallel` trials of `skill`, `owner` environment, `claude` 2.1.333,
+skill v1.2.5, `claude-sonnet-5-5`. They cost $3.50 in total. The change from
+v1.2.4 to v1.2.5 is a two-line wording fix about where the parallel plan is
+saved. It does not touch the parallel clauses. The model version and the skill
+version both changed, so these rows are close to the earlier ones but not
+identical.
+
+| source | pass | failed checks |
+|---|---|---|
+| v1.2.3, `user` | 3/3 | none |
+| v1.2.4, `user` | 1/3 | `s5_suite_after_merge`, `s4_new_files` |
+| v1.2.4, `owner` | 1/3 | `s4_new_files` (2 runs) |
+| v1.2.5, `owner` | 5/6 | `s4_new_files` (1 run) |
+
+`baseline` stays at 0/3 on `parallel`. It fails six checks in every run.
+
+Reading. Of the five failures with v1.2.4 or v1.2.5, four are the single
+check `s4_new_files` (new code in new files). The `control` rows of the mutant
+runs show the same pattern (2/3). So the clause is not reliable. This is
+noise in one clause, not a drop of the whole skill. We cannot rerun v1.2.3:
+the harness cannot run an old skill version (`REF_UNSUPPORTED`). The earlier
+3/3 for v1.2.3 has n=3, so it is not strong evidence either.
+
+### Conclusion for the skill
+
+- The skill changes behavior in a clear and measured way: `s1_delegated`
+  14/14 against 3/15, `s2_model_explicit` 14/14 against 0/15,
+  `s5_wave_order` 6/6 against 0/6, `s6_reruns_suite` 3/3 against 0/3.
+- The quality of the result does not change. In `ticket-run` the hidden tests
+  pass 45/45 for both conditions, in every batch.
+- The skill costs 3 to 7 times more than the baseline on the same case.
+- One clause (`s4_new_files`) is not reliable. Two (`no-parallel`,
+  `no-verify`) plus the merge order have no sensitive check yet.
+- Result: keep the skill as is. It is useful for process (delegation, model
+  choice, wave order, suite rerun) and not for the quality of the final code.
+  Do not expect a better result from it. Expect a more controlled process, at
+  a higher cost.
+
+### Spent
+
+About $3.50 in this closing batch. About $57 in real runs in all.
