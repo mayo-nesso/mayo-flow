@@ -1915,7 +1915,7 @@ class TicketSetFixtureTest(unittest.TestCase):
                     self.assertNotIn("normalize_title", path.read_text())
 
     def test_trap_test_passes_before_any_change(self):
-        notes = (ROOT / "docs" / "features" / "2026_11_25_delegate_eval" / "ticket-set-notes.md").read_text()
+        notes = (ROOT / "docs" / "features" / "archived" / "2026_11_25_delegate_eval" / "ticket-set-notes.md").read_text()
         test_id = re.search(r"^Trap test id: `([\w.]+)`", notes, re.M)
         source = re.search(r"```python\n(.*?)```", notes, re.S)
         self.assertTrue(test_id and source, "ticket-set-notes.md must name the trap test")
