@@ -2,3 +2,6 @@
 __pycache__/
 *.pyc
 evals/traces/
+
+# Personal preferences of one user, next to a skill
+*/local_prefs/
