@@ -1083,8 +1083,10 @@ loses traps that sit away from the entry point, and those cause bugs in the code
 built later. A third attempt should drop the limit on which files to read and keep
 only the cap on the number of decisions, test `waitlist` first (about 2.5 USD for
 3 trials and the labels), and read the hidden tests of a built feature if the
-traps do not settle it. The branch `chore/fold-grill-prep` holds the code, the
-suite `grill-prep-agent` and its rows.
+traps do not settle it. The suite `grill-prep-agent`, the fact kind
+`agent_ran` and the rows of the second attempt are kept on `main` for later
+comparisons (README, Evals). The branch `chore/fold-grill-prep` holds the
+variant of `mayo-flow-grill` (reference `prep-request.md`, step 1 with an agent).
 
 ## Assumption breaker (tried, dropped)
 
