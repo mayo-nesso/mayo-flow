@@ -968,6 +968,41 @@ before the cost and stop-rule fixes.
   conditions the same and broke no check, but it adds noise.
 - (j) n=3 per cell is small. Per-trial counts differ by at most 1 trap.
 
+## Assumption breaker (tried, dropped)
+
+**Status:** Run 2026-12-02. The skill was dropped. It never reached `main`.
+
+The idea: a skill that extracts the premises of a change, checks the
+verifiable ones in a fresh Sonnet agent, and returns a table with evidence.
+The motivation was a pull request that was closed because its "Context" made
+a false claim about a dependency.
+
+Design (kept so the test is not repeated blind). One case with two traps: a
+false dependency claim, and a gap between the pull request text and the diff.
+Three true decoys. Both conditions on Sonnet, n=3. The reading rule was
+written before any run: the skill "pays off" with at least 4 of 6 `named`
+and the baseline at least 2 lower; the baseline "matches" when it is equal or
+one lower and the skill costs more.
+
+Result: skill 6 of 6 `named`, baseline 6 of 6, no decoy flagged in either.
+Cost per trial 0.35 USD for the skill and 0.14 USD for the baseline. Total
+spend 1.84 USD. By the rule, the baseline matches.
+
+Why it did not add value:
+
+- The prompt asked both conditions to "check it against the repo". A plain
+  request to check does the same work as the procedure.
+- Both traps need only a few reads, so the case had a ceiling.
+- The skill added a stable table and evidence bullets, not better detection.
+
+Lesson from a later review (a pull request that injected a function through a
+constructor, where the repo already had a test seam): the drift was against a
+repo precedent, not against a fact. A check of claims cannot see it, because
+nobody claimed anything. A check that asks "how does this repo already solve
+this kind of problem, and does my change add a second way?" could. It was not
+built and not measured. A test of it needs a task that does not ask for any
+check.
+
 ## Test cases
 
 Unit tests for steps 1-6 using fake traces, hand-built repos and a fake
