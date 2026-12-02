@@ -995,6 +995,22 @@ once. Spend: 2.2 USD for the three series, plus 2.2 USD for the series below.
 - Limits: this measures agreement, not accuracy. Both judges are from the same
   family, and neither is blind.
 
+### Budget cap and the fork (2026-12-02)
+
+Question left open since the grill evals: does `--max-budget-usd` count the
+cost of a forked skill? Test: `grill-prep`, case `exclude-filter`, Opus, cap
+0.08 USD, one trial per condition.
+
+- With the fork (skill condition): the run finished with `cost_usd` 0.25, the
+  fork did its work and the checks passed. No error.
+- Without the fork (baseline, same prompt): the run stopped at 0.11 with
+  `claude exited 1`.
+
+So the cap protects the parent session only. The fork spends outside it, and
+`cost_usd` still includes the fork. One trial per condition: enough to answer
+yes or no, not to size the gap. For a skill with a fork, the real limit is the
+cost the fork has by itself (about 0.3 to 0.5 USD for `grill-prep` here).
+
 ## Assumption breaker (tried, dropped)
 
 **Status:** Run 2026-12-02. The skill was dropped. It never reached `main`.
