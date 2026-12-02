@@ -1040,11 +1040,51 @@ difference is the prep itself: the agent built a larger tree (17 decisions in
 `grill` suite has no key, so it is not known if the larger tree is better. One
 trial per case, so the size of the gap is rough, but the direction is clear.
 
-Decision: keep `mayo-flow-grill-prep`. The direct request matched the skill
-in the `grill-prep` eval, but the whole flow with an agent in its place cost
-more. A later attempt should first limit the size of the tree (a cap on the number
-of decisions and a short report), and measure the traps named with the
-`grill-prep` key on the new prep file, so cost and quality are read together.
+Second attempt, with limits (skill 1.3.1, commit `232b50d` on the same branch):
+the prep request got a cap of 16 decisions, 5 lines per decision, a rule to read
+only the files that the plan touches and their imports, and a report of 6 lines.
+Budget 15 USD, spent 12.81.
+
+Final result, the `grill` suite (Opus, 2 trials per case, graded by the Opus
+judge with the rubric of the suite; a first pass with the default Haiku judge
+was discarded because the earlier rows used Opus):
+
+| | fork skill (1.2.x, n=3) | agent with limits (1.3.1, n=2) |
+|---|---|---|
+| cost `waitlist` | 1.01 | 1.05 |
+| cost `ticket-transfer` | 1.01 | 1.07 |
+| judge `waitlist` (1 to 5) | 4.58 | 4.88 |
+| judge `ticket-transfer` (1 to 5) | 4.42 | 4.75 |
+
+The cost came back to the earlier range and the judge score is equal or a bit
+higher. The judge does not know the hidden traps, so it cannot see a trap that
+the prep missed. It is a weak proxy for the correctness of the code built later.
+That correctness (hidden tests of the built feature) was not measured.
+
+Traps, the prep alone, new suite `grill-prep-agent` (same cases and same key as
+`grill-prep`, Opus, n=3, Opus judge, key of 2026-12-02):
+
+| case | fork skill | agent with limits |
+|---|---|---|
+| `persist-tags` (of 6) | 6 | 6 |
+| `ticket-transfer` (of 18) | 15 | 16 |
+| `waitlist` (of 12) | 8 | 4 |
+| total (of 36) | 29 | 26 |
+
+In `waitlist`, `price_for_member` went from 3 of 3 to 1 of 3, and
+`promoted_once` from 1 of 3 to 0 of 3. The old baseline found
+`price_for_member` 3 of 3 too. The likely cause is the limit "read only the files
+the plan touches": these traps sit in code away from the entry point. This is a
+guess, not tested. The prep alone also cost 0.58 to 0.69 USD against 0.26 to
+0.40 for the fork skill.
+
+Decision: keep `mayo-flow-grill-prep`. The final grade is equal, but the prep
+loses traps that sit away from the entry point, and those cause bugs in the code
+built later. A third attempt should drop the limit on which files to read and keep
+only the cap on the number of decisions, test `waitlist` first (about 2.5 USD for
+3 trials and the labels), and read the hidden tests of a built feature if the
+traps do not settle it. The branch `chore/fold-grill-prep` holds the code, the
+suite `grill-prep-agent` and its rows.
 
 ## Assumption breaker (tried, dropped)
 
