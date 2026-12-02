@@ -1011,6 +1011,37 @@ So the cap protects the parent session only. The fork spends outside it, and
 yes or no, not to size the gap. For a skill with a fork, the real limit is the
 cost the fork has by itself (about 0.3 to 0.5 USD for `grill-prep` here).
 
+### Folding grill-prep into grill (tried, not kept, 2026-12-02)
+
+Idea: delete the `mayo-flow-grill-prep` skill. The `grill-prep` eval showed
+that a direct request matches the skill, so the request text would live in
+`mayo-flow-grill/references/prep-request.md`, and `grill` would launch one
+fresh Opus agent with it instead of a forked skill.
+
+Built on branch `chore/fold-grill-prep` (commits `c6e0a36`, `a61a496`, with
+the fact kind `agent_ran`). Checked with the `grill` suite, Opus, one trial
+per case (skill 1.3.0 in the rows), against the earlier three trials per case:
+
+| | fork skill (1.2.x) | agent (1.3.0) |
+|---|---|---|
+| cost `waitlist` | 0.95 to 1.09 | 1.48 |
+| cost `ticket-transfer` | 0.99 to 1.03 | 1.31 |
+| output tokens, `waitlist` | 29 thousand | 94 thousand |
+| rounds | 2 | 3 |
+| `each_question_recommends` | 4 of 6 | 0 of 2 |
+
+All checks passed in both designs, including `prep_isolated`. The cost rose
+by 32% to 50% and left the earlier range in both cases. In the trace of
+`waitlist`, the first call cost 1.18 against 0.71, and the main thread ran 5
+`Bash` calls of its own, where before it only read the prep file. One trial per
+case, so the size of the gap is rough, but the direction is clear.
+
+Decision: keep `mayo-flow-grill-prep`. The direct request matched the skill
+in the `grill-prep` eval, but the whole flow with an agent in its place cost
+more. A later attempt should first say how the main thread is kept from
+exploring on its own (the prep agent's reply, a terser report), and measure
+again before deleting anything.
+
 ## Assumption breaker (tried, dropped)
 
 **Status:** Run 2026-12-02. The skill was dropped. It never reached `main`.
