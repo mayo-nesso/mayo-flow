@@ -487,7 +487,8 @@ class HandoffResumeSuiteTest(unittest.TestCase):
                          - {"hidden_tests", "unittest_green", "check",
                             "questions", "tool_uses", "trace_mentions",
                         "phase1_tool_uses", "fork_ran", "reply_matches",
-                        "forked_skill", "changes_within", "rounds",
+                        "forked_skill", "agent_ran", "changes_within",
+                        "rounds",
                         "each_question_recommends"})
 
     def test_prepare_plants_the_facts(self):

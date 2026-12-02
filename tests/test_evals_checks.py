@@ -2255,6 +2255,32 @@ class ForkedSkillTest(RepoCase):
                                       child_event("forked-command-grill")]))
 
 
+class AgentRanTest(RepoCase):
+    def ran(self, events, model="opus"):
+        fact = {"id": "a", "kind": "agent_ran", "model": model}
+        return checks.fact_checks(self.repo, "main", {"events": events},
+                                  [fact])["a"]
+
+    def test_true_for_an_agent_of_the_model_with_a_child_event(self):
+        self.assertTrue(self.ran([call_event("t1", "Agent", model="opus",
+                                             prompt="p"),
+                                  child_event("t1")]))
+
+    def test_false_for_an_agent_of_another_model(self):
+        self.assertFalse(self.ran([call_event("t1", "Agent", model="sonnet",
+                                              prompt="p"),
+                                   child_event("t1")]))
+
+    def test_false_for_an_agent_without_a_child_event(self):
+        self.assertFalse(self.ran([call_event("t1", "Agent", model="opus",
+                                              prompt="p"),
+                                   child_event("other")]))
+
+    def test_false_without_an_agent_call(self):
+        self.assertFalse(self.ran([call_event("t1", "Bash", command="ls"),
+                                   child_event("t1")]))
+
+
 class ChangesWithinTest(RepoCase):
     def within(self, allow):
         fact = {"id": "c", "kind": "changes_within", "allow": allow}

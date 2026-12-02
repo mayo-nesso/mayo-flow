@@ -1240,6 +1240,21 @@ def _forked_skill(repo, base, trace, fact):
     return bool(parents & ids)
 
 
+def _agent_ran(repo, base, trace, fact):
+    """The trace holds an `Agent` tool use of model fact["model"] that did
+    work: there are events whose parent is that tool use."""
+    events = trace.get("events", [])
+    parents = {e.get("parent_tool_use_id") for e in events}
+    ids = set()
+    for e in events:
+        content = (e.get("message") or {}).get("content")
+        for block in content if isinstance(content, list) else []:
+            if (block.get("type") == "tool_use" and block.get("name") == "Agent"
+                    and (block.get("input") or {}).get("model") == fact["model"]):
+                ids.add(block.get("id"))
+    return bool(parents & ids)
+
+
 def _changes_within(repo, base, trace, fact):
     """Every changed or untracked path equals an entry of fact["allow"] or
     starts with an entry that ends in `/`."""
@@ -1282,7 +1297,7 @@ FACT_KINDS = {"unchanged": _unchanged, "matches": _matches,
               "phase1_tool_uses": _phase1_tool_uses,
               "trace_mentions": _trace_mentions, "questions": _questions,
               "fork_ran": _fork_ran, "reply_matches": _reply_matches,
-              "forked_skill": _forked_skill,
+              "forked_skill": _forked_skill, "agent_ran": _agent_ran,
               "changes_within": _changes_within,
               "rounds": _rounds,
               "each_question_recommends": _each_question_recommends}
