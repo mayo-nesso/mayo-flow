@@ -1811,6 +1811,67 @@ class GrillSuiteTest(unittest.TestCase):
             self.assertNotIn(leak, feature, leak)
 
 
+class GrillPrepAgentSuiteTest(unittest.TestCase):
+    """The grill-prep-agent suite: the prep agent of mayo-flow-grill (step 1)
+    measured with the same cases and key items as the grill-prep suite."""
+
+    def setUp(self):
+        self.suite = load_suite(self, "grill-prep-agent")
+        self.base = load_suite(self, "grill-prep")
+        self.cases = {c["id"]: c for c in self.suite["cases"]}
+        self.base_cases = {c["id"]: c for c in self.base["cases"]}
+
+    def test_names_the_skill_directory(self):
+        self.assertEqual(self.suite["skill"], "mayo-flow-grill")
+        self.assertTrue((ROOT / self.suite["skill"] / "SKILL.md").is_file())
+
+    def test_same_cases_and_keys_as_grill_prep(self):
+        self.assertEqual(list(self.cases), list(self.base_cases))
+        for cid, case in self.cases.items():
+            base = self.base_cases[cid]
+            for field in ("fixture", "feature", "key", "headless",
+                          "checks", "facts"):
+                self.assertEqual(case[field], base[field], (cid, field))
+
+    def test_rubric_is_the_grill_prep_rubric(self):
+        self.assertEqual(
+            (EVALS / "cases" / "grill-prep-agent" / "rubric.json").read_text(),
+            (EVALS / "cases" / "grill-prep" / "rubric.json").read_text())
+
+    def test_prompt_runs_only_step_one(self):
+        sys.path.insert(0, str(ROOT))
+        from evals import run
+        for cid, case in self.cases.items():
+            full = run.expand_prompts(case)["prompt"]
+            self.assertTrue(
+                full.startswith("/mayo-flow-grill " + case["feature"]), cid)
+            self.assertIn("only the first step", full, cid)
+            self.assertIn("launch the prep agent", full, cid)
+            self.assertIn("decisions.md at the root of the working copy",
+                          full, cid)
+            self.assertIn("stop", full, cid)
+            self.assertIn("Do not start the interview", full, cid)
+            self.assertTrue(full.endswith(case["headless"]), cid)
+
+    def test_stripped_prompt_has_no_skill_words(self):
+        sys.path.insert(0, str(ROOT))
+        from evals import run
+        route = re.compile(r"`(GET|POST|PUT|PATCH|DELETE) /[^`]*`")
+        for cid, case in self.cases.items():
+            full = run.expand_prompts(case)["prompt"]
+            body = route.sub("", run.strip_skill(full, self.suite["skill"]))
+            self.assertNotRegex(body, AllSuitesTest.SKILL_WORDS, cid)
+            self.assertIn("decisions.md", body, cid)
+
+    def test_forked_observation_is_replaced_by_prep_agent(self):
+        for cid, case in self.cases.items():
+            base = self.base_cases[cid]["observe"]
+            expected = [
+                {"id": "prep_agent", "kind": "agent_ran", "model": "opus"}
+                if o["id"] == "forked" else o for o in base]
+            self.assertEqual(case["observe"], expected, cid)
+
+
 class AllSuitesTest(unittest.TestCase):
     """Rubrics are outcome-based and skill-agnostic (spec step 8 addendum):
     the judge scores skill and baseline runs alike and must not learn which
