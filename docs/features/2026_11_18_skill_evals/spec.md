@@ -968,6 +968,33 @@ before the cost and stop-rule fixes.
   conditions the same and broke no check, but it adds noise.
 - (j) n=3 per cell is small. Per-trial counts differ by at most 1 trap.
 
+### Judge check and key tweak (2026-12-02)
+
+The 24 `grill-prep` trials were labeled again, to see if the judge is stable.
+Opus labeled them twice (the second time with its full model id) and Sonnet
+once. Spend: 2.2 USD for the three series, plus 2.2 USD for the series below.
+
+- Opus against Opus: 169 of 174 labels agree (97%). Opus against Sonnet: 151
+  of 170 (89%).
+- Named traps, out of 36 per condition: Opus 30 baseline and 29 skill, then 29
+  and 31 on the second pass. Sonnet 33 and 30. The gap between conditions is
+  at most 3 and changes sign, so the reading "inconclusive at n=3" holds with
+  every judge. Decoys flagged: 10 and 10 (Opus), 8 and 12 (Sonnet).
+- Three items made the judges disagree every time: `frozen_migrations`,
+  `default_file` and `utf8_io`. Their key text did not say what counts as
+  `named`, `stated` or `flagged`. The text was made explicit. This changed the
+  key hash, so all labels were redone with the new key.
+- After the tweak, `frozen_migrations` agrees 6 of 6. `default_file` (3 of 6)
+  and `utf8_io` (2 of 6) still differ. In the second case Sonnet gave a label
+  that contradicts its own reason (for example "reads as not flagged" with the
+  label `flagged`). Opus follows the written rule in every trial. Use Opus as
+  the judge. A Sonnet judge adds noise.
+- With the new key: Opus 30 named for the baseline and 27 for the skill. Sonnet
+  30 and 29. Decoys flagged 10 and 10 (Opus), 12 and 12 (Sonnet). The
+  conclusion does not change.
+- Limits: this measures agreement, not accuracy. Both judges are from the same
+  family, and neither is blind.
+
 ## Assumption breaker (tried, dropped)
 
 **Status:** Run 2026-12-02. The skill was dropped. It never reached `main`.

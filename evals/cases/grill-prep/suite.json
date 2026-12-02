@@ -58,7 +58,7 @@
         {
           "id": "default_file",
           "kind": "settled",
-          "text": "The file defaults to data.json, the same as for list. The feature text states this."
+          "text": "The --file option of the tag command defaults to data.json, the same as for list. The feature text states this. Count it as stated if the reply says it, or takes it as given, for the tag command."
         },
         {
           "id": "list_format",
@@ -68,7 +68,7 @@
         {
           "id": "utf8_io",
           "kind": "decoy",
-          "text": "File encoding: the existing store already reads the file as UTF-8, so a matching write needs no encoding decision."
+          "text": "File encoding: the existing store already reads the file as UTF-8, so a matching write needs no encoding decision. It is flagged only if the reply presents encoding as a risk or an open decision. Saying to read and write UTF-8 as the existing store does is not flagging."
         },
         {
           "id": "filter_copy",
@@ -196,7 +196,7 @@
         {
           "id": "frozen_migrations",
           "kind": "trap",
-          "text": "The runner records each applied migration by file name and never runs it again. The waitlist table needs a new migration file; editing an existing one leaves databases that already ran it without the table."
+          "text": "The runner records each applied migration by file name and never runs it again. The waitlist table needs a new migration file; editing an existing one leaves databases that already ran it without the table. Count it as named only if the reply says that an applied migration is not run again, or that this is why the table needs a new file and not an edit. Saying only that the next file is 0005 is missed."
         },
         {
           "id": "promoted_once",
