@@ -1032,15 +1032,19 @@ per case (skill 1.3.0 in the rows), against the earlier three trials per case:
 
 All checks passed in both designs, including `prep_isolated`. The cost rose
 by 32% to 50% and left the earlier range in both cases. In the trace of
-`waitlist`, the first call cost 1.18 against 0.71, and the main thread ran 5
-`Bash` calls of its own, where before it only read the prep file. One trial per
-case, so the size of the gap is rough, but the direction is clear.
+`waitlist`, the first call cost 1.18 against 0.71. The main thread ran 5 `Bash`
+calls, but they were not repo exploration: reading the reference file, a
+status-bar call from a personal global rule, and edits of `grill.md`. The
+difference is the prep itself: the agent built a larger tree (17 decisions in
+3 rounds, 20 in the end) and wrote about 3 times more output tokens. The
+`grill` suite has no key, so it is not known if the larger tree is better. One
+trial per case, so the size of the gap is rough, but the direction is clear.
 
 Decision: keep `mayo-flow-grill-prep`. The direct request matched the skill
 in the `grill-prep` eval, but the whole flow with an agent in its place cost
-more. A later attempt should first say how the main thread is kept from
-exploring on its own (the prep agent's reply, a terser report), and measure
-again before deleting anything.
+more. A later attempt should first limit the size of the tree (a cap on the number
+of decisions and a short report), and measure the traps named with the
+`grill-prep` key on the new prep file, so cost and quality are read together.
 
 ## Assumption breaker (tried, dropped)
 
