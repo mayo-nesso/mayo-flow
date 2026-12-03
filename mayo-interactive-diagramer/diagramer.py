@@ -6,6 +6,9 @@ Usage:
   python diagramer.py spec.json --standalone -o page.html   # fragment in a dark page
   python diagramer.py spec.json --insert-into page-spec.json --after glossary
       # adds a section to a mayo-interactive-understanding-html spec
+  python diagramer.py spec.json --mermaid [-o diagrams.md]
+      # Mermaid markdown for a PR body: the sequence scenes and the UML. The file tab is not drawn.
+      # A box or lane may also have status "del" (removed). It is drawn in red.
 
 Spec (all three keys optional; a missing key drops that tab):
 {
@@ -30,11 +33,12 @@ Spec (all three keys optional; a missing key drops that tab):
 }
 A member text may contain \\n. The next lines are indented under the same mark.
 """
-import argparse, heapq, html, json, os, random, sys
+import argparse, heapq, html, json, os, random, re, sys
 E = html.escape
-COL = {"new": ("#34d399", "rgba(6,78,59,.35)"), "mod": ("#fbbf24", "rgba(120,53,15,.30)"), "ext": ("#94a3b8", "rgba(30,41,59,.45)")}
+COL = {"new": ("#34d399", "rgba(6,78,59,.35)"), "mod": ("#fbbf24", "rgba(120,53,15,.30)"), "ext": ("#94a3b8", "rgba(30,41,59,.45)"),
+       "del": ("#fb7185", "rgba(127,29,29,.30)")}
 MARK = {"+": "#34d399", "~": "#fbbf24", "-": "#fb7185", " ": "#64748b"}
-STATUS_WORD = {"new": "new", "mod": "modified", "ext": "outside diff"}
+STATUS_WORD = {"new": "new", "mod": "modified", "ext": "outside diff", "del": "removed"}
 HINT = "Drag to move. Use the + and \u2212 buttons to zoom (Ctrl or \u2318 + wheel also works)."
 CHAR_W = 6.2  # width of one monospace character at 10px, with a small margin
 
@@ -441,6 +445,85 @@ def uml(spec, uid):
     cap = f'<p class="dg-cap">{E(spec["caption"])}</p>' if spec.get("caption") else ""
     return f'{zoomable("".join(o), W, H, "UML classes")}{leg}{cap}'
 
+# ---------------------------------------------------------------- mermaid (for a PR body)
+# (fill, stroke, rgb for box and rect). Same colors as the HTML page. Light fills, so the text color is set too.
+MM = {"new": ("#c8f7c5", "#2d6a2d", "rgb(200, 247, 197)"), "del": ("#ffc9c9", "#a12a2a", "rgb(255, 201, 201)"),
+      "mod": ("#ffe9a8", "#8a6d00", "rgb(255, 233, 168)"), "ext": ("#e6e8eb", "#6a737d", "rgb(230, 232, 235)")}
+MM_TEXT = "#1f2328"
+MM_MEMBER = {"+": "\U0001F7E9 ", "~": "\U0001F7E8 ", "-": "\U0001F7E5 ", " ": ""}  # a Mermaid member mark means visibility, so use squares
+MM_ARROW = {"inh": "--|>", "real": "..|>", "assoc": "-->", "dep": "..>"}
+
+def _mm(text):
+    """Make a text safe for a Mermaid label."""
+    t = str(text).replace(";", ",").replace("#", "#35;").replace("<", "‹").replace(">", "›")
+    return t.replace("{", "(").replace("}", ")").replace('"', "'").replace("\n", " ").strip()
+
+def _mid(key): return re.sub(r"\W", "_", str(key))
+
+def mm_scene(sc):
+    lanes, msgs = sc["lanes"], sc["msgs"]
+    ids = {l["key"]: _mid(l["key"]) for l in lanes}
+    o = ["sequenceDiagram", "    autonumber"]
+    i = 0
+    while i < len(lanes):  # lanes that sit side by side and share a status share one colored box
+        st = lanes[i].get("status", "mod"); j = i
+        while j < len(lanes) and lanes[j].get("status", "mod") == st: j += 1
+        boxed = st != "ext"
+        if boxed: o.append(f"    box {MM[st][2]} {STATUS_WORD[st].capitalize()}")
+        for l in lanes[i:j]:
+            label = _mm(l["name"]) + (f"<br/>{_mm(l['file'])}" if l.get("file") else "")
+            o.append(f"    {'  ' if boxed else ''}participant {ids[l['key']]} as {label}")
+        if boxed: o.append("    end")
+        i = j
+    cur = None
+    for m in msgs:
+        if m[0] == "note":
+            if cur in ("add", "del"): o.append("    end")
+            cur = None
+            o.append(f"    Note over {ids[lanes[0]['key']]},{ids[lanes[-1]['key']]}: {_mm(m[1])}")
+            continue
+        a, b, label = m[0], m[1], m[2]; sty = m[3] if len(m) > 3 else "keep"
+        if sty != cur:
+            if cur in ("add", "del"): o.append("    end")
+            cur = sty
+            if sty in ("add", "del"): o.append(f"    rect {MM['new' if sty == 'add' else 'del'][2]}")
+        text = ("was: " if sty == "del" else "") + label
+        o.append(f"    {ids[a]}{'-->>' if sty in ('del', 'dash') else '->>'}{ids[b]}: {_mm(text)}")
+    if cur in ("add", "del"): o.append("    end")
+    return "\n".join(o)
+
+def mm_uml(spec):
+    ids = {b["key"]: _mid(b["key"]) for b in spec["boxes"]}
+    o = ["classDiagram"]; styles = []
+    for b in spec["boxes"]:
+        body = []
+        if b.get("stereo", "class") != "class": body.append(f"<<{b['stereo']}>>")
+        for m in b.get("members", []):
+            # Only the first line of a member. A continuation line would land in the wrong compartment.
+            part = re.sub(r"\)\s*:\s*", ") ", _mm(m[1:].split("\n")[0]))  # "m() : T" would print two colons
+            if part: body.append(MM_MEMBER.get(m[0], "") + part)
+        head = f'    class {ids[b["key"]]}["{_mm(b["name"])}"]'
+        o += [head + " {"] + [f"        {x}" for x in body] + ["    }"] if body else [head]
+        st = b.get("status", "mod")
+        # "style" works. "classDef" with "cssClass" or ":::" did not color the boxes in mermaid-cli.
+        styles.append(f"    style {ids[b['key']]} fill:{MM[st][0]},stroke:{MM[st][1]},color:{MM_TEXT}")
+    for e in spec.get("edges", []):
+        lab = f" : {_mm(e['label'])}" if e.get("label") else ""
+        o.append(f"    {ids[e['from']]} {MM_ARROW[e.get('kind', 'dep')]} {ids[e['to']]}{lab}")
+    return "\n".join(o + styles)
+
+def mermaid_md(spec):
+    blocks = [(sc.get("title", ""), mm_scene(sc)) for sc in spec.get("sequence", [])]
+    if spec.get("uml"): blocks.append((spec["uml"].get("title", ""), mm_uml(spec["uml"])))
+    if not blocks: sys.exit("diagramer: --mermaid needs a sequence or uml key in the spec")
+    out = []
+    for title, body in blocks:
+        out.append((f"**{title}**\n\n" if title else "") + f"```mermaid\n{body}\n```")
+    leg = "Green is new, red is removed, yellow is changed, grey is outside the diff."
+    if spec.get("uml") and any(m[:1] in "+~-" for b in spec["uml"]["boxes"] for m in b.get("members", [])):
+        leg += " In a class, \U0001F7E9 marks a new member, \U0001F7E8 a changed one and \U0001F7E5 a removed one."
+    return "\n\n".join(out) + "\n\n" + leg + "\n"
+
 # ---------------------------------------------------------------- page
 CSS = """
 .dg{margin:1.2rem 0;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;color:#e2e8f0}
@@ -561,8 +644,15 @@ def main():
     ap.add_argument("--standalone", action="store_true")
     ap.add_argument("--insert-into", help="understanding-page spec JSON to add the diagram section to")
     ap.add_argument("--after", default="glossary", help="section id to insert after (default: glossary)")
+    ap.add_argument("--mermaid", action="store_true", help="write Mermaid markdown for a PR body instead of HTML")
     a = ap.parse_args()
-    spec = json.load(open(a.spec)); frag = fragment(spec)
+    spec = json.load(open(a.spec))
+    if a.mermaid:
+        md = mermaid_md(spec)
+        if a.output: open(os.path.expanduser(a.output), "w").write(md); print(os.path.expanduser(a.output))
+        else: print(md, end="")
+        return
+    frag = fragment(spec)
     if a.insert_into:
         page = json.load(open(a.insert_into)); sid = spec.get("id", "dg")
         sec = {"id": "diagrams", "num": "◈", "heading": spec.get("heading", "Where the change lives"),
