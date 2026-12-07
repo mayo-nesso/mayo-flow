@@ -1088,6 +1088,26 @@ traps do not settle it. The suite `grill-prep-agent`, the fact kind
 comparisons (README, Evals). The branch `chore/fold-grill-prep` holds the
 variant of `mayo-flow-grill` (reference `prep-request.md`, step 1 with an agent).
 
+### Third attempt: no file-reading limit (2026-12-07)
+
+Change on the branch `chore/fold-grill-prep` (version 1.3.2): the line "read
+only the files that the plan touches" is gone from `prep-request.md`. The cap of
+16 decisions and the short entries stay. One case, `waitlist`, 3 trials, graded
+with the Opus judge.
+
+| Variant | Traps named (waitlist, 12 possible) | Cost per prep |
+| --- | --- | --- |
+| `grill-prep` (fork skill) | 8 | 0.26 to 0.40 USD |
+| agent with the file limit (1.3.1) | 4 | 0.64 to 0.72 USD |
+| agent without the file limit (1.3.2) | 6 | 0.68 to 0.74 USD |
+
+The result moved in the right direction, but it is still below the fork skill
+(6 against 8), and the cost did not change. With 3 trials per variant this is
+within the noise, so it does not show that the file limit was the cause. It
+does not support folding either. The decision stays: keep `mayo-flow-grill-prep`.
+The rows are in `evals/results/grill-prep-agent.jsonl` on the branch only. Not
+tested: the hidden tests of a built feature (`feature-start-e2e`).
+
 ## Assumption breaker (tried, dropped)
 
 **Status:** Run 2026-12-02. The skill was dropped. It never reached `main`.
