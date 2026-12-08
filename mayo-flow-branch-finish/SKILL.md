@@ -1,7 +1,7 @@
 ---
 name: mayo-flow-branch-finish
 description: "Finish a feature/fix branch: gate on the full suite, merge --no-ff, archive the spec/fix-plan, update docs/structure.md, check whether an audit is due. Use when the user says the work is done, ready to merge or ready to ship. Not for starting work or reviewing a diff."
-version: 1.4.3
+version: 1.4.4
 ---
 
 # Finish a feature or fix branch
@@ -171,7 +171,8 @@ ask the user and do not leave the retro as an open item: if they want
 something added they will say so, and silence means nothing important
 happened.
 
-If you found something, turn it into the smallest fix: a mechanical problem
-becomes a check (a test, lint rule or script); a judgement call becomes one
-line in the project `CLAUDE.md`; a problem in a skill is noted for the user
-to fix in `mayo-flow`. Do not write a retro document.
+If you found something that would have helped most recent branches, not only
+this one, name the smallest fix in that line: a mechanical problem becomes a
+check (a test, lint rule or script); a judgement call becomes one line in the
+project `CLAUDE.md`; a problem in a skill is noted for the user to fix in
+`mayo-flow`. Apply it only if the user asks. Do not write a retro document.

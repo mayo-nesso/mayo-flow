@@ -1,7 +1,7 @@
 ---
 name: mayo-flow-initial-discovery
 description: "Find loose ends before building: review what exists, research comparable products, rules and limits with links, roast the plan's assumptions, settle open questions in guided rounds, and write the answers into PLAN and specs. Use after PLAN/specs exist and before the next phase, or when the user says \"roast me\" or \"what am I missing\". Not for deciding a single feature (use mayo-flow-grill)."
-version: 1.1.4
+version: 1.1.5
 ---
 
 # Initial discovery: find the loose ends and stress the plan while it is cheap
@@ -15,9 +15,6 @@ Two halves that need each other:
 
 - **Discovery** finds the questions nobody asked (gaps).
 - **Roast** attacks the answers everybody believes (blind spots).
-
-It was extracted from a real discovery pass: about 46 questions became 27
-recorded decisions, and some were things nobody had asked about.
 
 Argument (optional): the area or phase to focus on. Default: the whole project.
 Two shortcuts: "roast only" runs steps 1 and 5 to 7 on an existing plan;
@@ -140,7 +137,5 @@ one.
 - Work on a branch such as `chore/discovery-pass`. If a phase is in progress
   with uncommitted files, use a separate git worktree so that work is not
   touched.
-- Before rewriting a doc from a script, read the whole file first. Opening a
-  file for writing empties it before it is read.
 - Keep repo docs in the project's documented language, whatever language the
   conversation is in.

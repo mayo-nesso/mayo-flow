@@ -1,7 +1,7 @@
 ---
 name: mayo-flow-run-tests
 description: Detect and run the project's full verification suite (tests, typecheck, lint) and report pass/fail. Use when the user asks to run the suite, or as the gate before any commit/merge. Not for writing tests.
-version: 1.4.1
+version: 1.4.2
 model: haiku
 ---
 
@@ -68,8 +68,8 @@ exist: local red runs leave no trace in git.
 
 - File: `test-catch-log.md` in the project's docs folder (`docs/test-catch-log.md`;
   use the project's own docs convention if it has one). Create it on the first red
-  with a short header and the table below. Commit it with the work that caused the
-  red, as a docs change, never mixed into a code commit.
+  with a short header and the table below. Commit it on the same branch as the work
+  that caused the red, in its own docs commit.
 - **Log a run when a test that was green before this change goes red.** Do not log
   the intentional red of TDD (a new test written to fail first), nor a failure that is
   only a typo in the new test itself.

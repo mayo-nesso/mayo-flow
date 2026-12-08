@@ -47,6 +47,6 @@ Pick a ticket whose blockers are all `done`, run the TDD loop, and set
 `mayo-flow-branch-finish` checks that every ticket is `done` before it
 archives the feature.
 
-Update the status with the Edit tool, not `sed -i` (BSD sed fails silently on
-macOS), and check that `git status` shows the ticket file modified before
+Update the status with the Edit tool, not `sed -i` (BSD sed on
+macOS parses `-i` differently), and check that `git status` shows the ticket file modified before
 committing. To hand tickets to agents, see `mayo-flow-delegate`.

@@ -1,7 +1,7 @@
 ---
 name: mayo-flow-audit
 description: "Run a periodic audit across security, performance, code quality, patterns, process, data integrity, legal/platform exposure and UI, writing dated reports to the audits folder. Use when the user asks for an audit or accepts one proposed by mayo-flow-branch-finish. Not for reviewing a single diff."
-version: 1.5.6
+version: 1.5.7
 ---
 
 # Run a periodic audit
@@ -124,8 +124,8 @@ dimension, review the current state of the codebase (not just the diff since
 the last audit — drift accumulates outside any single branch too), including
 unmerged branches that hold work not yet reviewed.
 
-**Independence.** If the same session or agent wrote the code, prefer a fresh-context reviewer (a sub-agent
-or fork that has not seen the work) for dimensions 1 to 4 and 7 to 9. Obey any
+**Independence.** If the same session or agent wrote the code, prefer a fresh-context reviewer (a sub-agent,
+never the `fork` type, which inherits this conversation) for dimensions 1 to 4 and 7 to 9. Obey any
 limit on agents in the project's `CLAUDE.md` or the user's instructions
 (for example "one agent at a time"): if parallel agents are not allowed,
 run the dimensions one after another, and say that the review is not
@@ -153,6 +153,8 @@ Date: today, `YYYY_MM_DD`. Files:
 - `YYYY_MM_DD_legal_audit.md` (legal and platform exposure, the seven items with
   their `applies` / `does not apply` / `not verified` status; may be merged into
   the process doc when nothing applies)
+- `YYYY_MM_DD_ui_audit.md` (UI and design, only when the project has a UI; may
+  be merged into the process doc when there are few findings)
 - `YYYY_MM_DD_summary.md` — the verification-run table, a tally table
   (severity × dimension) plus a unified top-N list of the highest-priority
   issues across all dimensions, each tagged with its status (e.g. NEW, still

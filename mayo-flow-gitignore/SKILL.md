@@ -1,7 +1,7 @@
 ---
 name: mayo-flow-gitignore
 description: "Create or extend a .gitignore for the project's real stack plus OS/editor/secrets cruft. Use on a brand-new repo, or when a new language or tool is added without ignore rules. Run by mayo-flow-project-init."
-version: 1.0.2
+version: 1.0.3
 ---
 
 # Set up a reasonable .gitignore
@@ -49,8 +49,8 @@ not safety, and works against Simplicity First.
 ## 4. Respect an existing split, don't force one file
 
 If the project already separates concerns (e.g. a root `.gitignore` for
-repo-wide cruft plus a nested app directory with its own, like this
-project's `app/.gitignore` for Expo-specific patterns), keep that split —
+repo-wide cruft plus a nested app directory with its own, such as an
+`app/.gitignore` for Expo-specific patterns), keep that split —
 add the new stack's block to whichever file actually owns that scope,
 instead of collapsing everything into one root file.
 

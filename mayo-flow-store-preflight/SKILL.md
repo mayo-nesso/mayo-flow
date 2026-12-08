@@ -1,7 +1,7 @@
 ---
 name: mayo-flow-store-preflight
 description: "Check a built iOS .ipa or Android .aab before upload to App Store Connect / Google Play, plus a manual review-guideline checklist. Use before every store upload, when the user says \"preflight\" or \"validate the ipa/aab\", or after a store rejection. Not for building the app."
-version: 1.6.2
+version: 1.6.3
 ---
 
 # Store pre-submission preflight
@@ -98,7 +98,7 @@ Ask the user to confirm each; mark unknown as a risk, not as a pass.
 - AI / UGC apps: moderation, report and block, and disclosure of AI features.
 - Export compliance / encryption answers and age rating answered truthfully. The age-rating
   questionnaire was overhauled (new 13+/16+/18+ tiers, in-app controls, capabilities,
-  medical/wellness and violence questions; social-media questions required from
+  medical/wellness and violence questions; social-media questions required since
   Sept 2026): re-answer it in App Store Connect, an unanswered one blocks submissions.
 - **Third-party AI (5.1.2(i))**: if user text or data goes to an AI provider, the app must
   say so clearly and get **explicit permission before** sending it. A generic "I accept
@@ -145,9 +145,9 @@ Ask the user to confirm each; mark unknown as a risk, not as a pass.
   access. Ask when the account was created; plan the two weeks before a first release
   (<https://support.google.com/googleplay/android-developer/answer/14151465>).
 - **Google Play account-level items (Oct 2026 update)**:
-  - **Trader status** declared in Play Console (required from Nov 2026).
-  - **Japan**: if selling into/out of Japan, payments authorization done by **1 Dec 2026**
-    or payments are held globally.
+  - **Trader status** declared in Play Console (required since Nov 2026).
+  - **Japan**: if selling into/out of Japan, confirm payments authorization is done (the
+    deadline was 1 Dec 2026; payments are held globally without it).
   - **Subscriptions with ongoing eligibility discounts** (e.g. student plans): disclose
     eligibility criteria, verification process and post-eligibility price/benefit changes.
   - **Payments via AI/agentic purchase flows**: follow the Payments policy AI/agentic section.
@@ -169,9 +169,7 @@ guidelines, they change:
 - 4.3 spam: repeated near-duplicate submissions, also across the user's own apps.
 - Linked accounts: a terminated account taints others tied to it (same person, payment,
   device, or entity). Never submit from, or share assets with, a banned account.
-Context: Apple said it terminated ~193K developer accounts for fraud/abuse in 2025; late
-Oct 2026 public cases (e.g. CyberLink) are anecdotal, no official wave announced. If an
-account is terminated, appeal with evidence and keep Notes/demo video as proof of honesty.
+If an account is terminated, appeal with evidence and keep Notes/demo video as proof of honesty.
 
 ## 4b. Review packet and submission strategy (Apple)
 

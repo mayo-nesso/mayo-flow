@@ -5,8 +5,7 @@ user questions. Everything you need is in the files.
 
 Input: path to the feature folder (`.../YYYY_MM_DD_<slug>/`). It contains
 `grill.md` (the decisions already made with the user). If `grill.md` is
-missing, the grill was skipped for a small feature: work from the feature
-description in the argument alone.
+missing, stop and report it: the caller writes it before launching you.
 
 ## 1. Read
 

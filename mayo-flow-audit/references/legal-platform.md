@@ -1,7 +1,5 @@
 # Legal and platform exposure (audit dimension 8)
 
-Moved out of `SKILL.md`; read in full before auditing this dimension.
-
 8. **Legal and platform exposure** — a small app with no revenue can still owe
    per-event penalties: the unit is per visitor, per session, per email, per
    image. Check each of the seven items below against the code and the config
@@ -39,12 +37,11 @@ Moved out of `SKILL.md`; read in full before auditing this dimension.
       if nothing uploaded is shown to anyone else.
    g. **Store policy drift.** For an Android app, check the restricted permissions
       and declarations against the latest Google Play policy update (location
-      scope, local network, contacts, call log/SMS, all-files, accessibility) and
-      the account items (trader status, Japan payments authorization). Use the
-      checklist in `mayo-flow-store-preflight/references/android.md`, item 7 rather than duplicating it.
-      For an iOS app, check the account-termination triggers listed there (hidden
-      or obfuscated features, remote flags, UGC/AI safeguards, bait-and-switch
-      subscriptions, near-duplicate apps, linked accounts).
+      scope, local network, contacts, call log/SMS, all-files, accessibility),
+      using `mayo-flow-store-preflight/references/android.md`, item 7. Take the
+      account items (trader status, Japan payments authorization) and, for an iOS
+      app, the "Account-termination triggers" from
+      `mayo-flow-store-preflight/SKILL.md`, rather than duplicating them.
    Also check that what the app tells people (privacy summary, consent text,
    store privacy forms) matches what it really sends: compare it with the SDKs
    in the dependency list and the network calls.

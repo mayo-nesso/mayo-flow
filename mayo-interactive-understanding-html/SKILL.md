@@ -1,20 +1,20 @@
 ---
 name: mayo-interactive-understanding-html
 description: Create a rich, self-contained, dark-mode interactive HTML page that teaches the user to understand whatever they just asked about — a problem, a piece of code, a feature, a bug, a concept, a design decision, or a code change already investigated by the explain-diff-html skill. Content sections unlock in order, each gated by a 3-question quiz. Use when the user wants to genuinely understand and retain something, not just get an explanation in chat.
-version: 1.4.5
+version: 1.4.6
 ---
 
 # Mayo Interactive Understanding HTML
 
 Produce a single long-form HTML page that teaches a reader whatever they just asked to understand. Investigate the real thing being asked about before writing a word: the page should make sense to a beginner while still giving an experienced engineer a concise, correct path to the answer.
 
-**If the target is a diff, branch, or pull request**, run the `explain-diff-html` skill first — it owns the diff-specific investigation (resolving the real base ref, comparing before/after behavior, ordering the narrative by concept). That skill's workflow ends by handing its narrative to this one; pick up from step 4 below using that narrative instead of redoing the investigation.
+**If the target is a diff, branch, or pull request**, run the `explain-diff-html` skill first — it owns the diff-specific investigation (resolving the real base ref, comparing before/after behavior, ordering the narrative by concept). That skill's workflow ends by handing its narrative to this one; pick up from step 5 below using that narrative instead of redoing the investigation.
 
 Explain as a patient senior colleague would: plain words, a concrete case before the general rule, one idea building on the previous one.
 
 ## Language
 
-Write the page in **English by default**. Switch to another language only when the user explicitly asks for the page in that language — writing to you in another language, on its own, is not that request. When another language is requested, translate everything: prose, section names (the "Intuition"/"Glossary" convention below is a pattern, not fixed text — call them whatever those words are in that language), diagram labels, quiz text, and the page chrome via `render.py`'s optional `ui` spec object (see Workflow step 5) — the button and overlay text default to English and won't translate themselves.
+Write the page in **English by default**. Switch to another language only when the user explicitly asks for the page in that language — writing to you in another language, on its own, is not that request. When another language is requested, translate everything: prose, section names (the "Intuition"/"Glossary" convention below is a pattern, not fixed text — call them whatever those words are in that language), diagram labels, quiz text, and the page chrome via `render.py`'s optional `ui` spec object (see Workflow step 6) — the button and overlay text default to English and won't translate themselves.
 
 **Use plain, simple English.** Short sentences, one idea each, active voice, common everyday words over long or formal ones ("use" not "utilize", "help" not "facilitate", "show" not "demonstrate", "sharp" or "severe" not "acute") — keep the vocabulary plain and the precision intact. A sentence that needs a second read because of its vocabulary, not its idea, is a sentence to rewrite. This applies in whatever language is actually chosen, not English alone.
 
@@ -29,14 +29,14 @@ Write the page in **English by default**. Switch to another language only when t
    - edge cases, trade-offs, and a closing mental rule the reader can reuse next time.
 4. Split that narrative into sections that **can each stand a 3-question quiz on their own** — a reader who understood only that section should be able to pass its quiz. This is what drives section boundaries, not an arbitrary word count.
 5. If a Diagrams section applies (see Page shape), build it with `mayo-interactive-diagramer` and insert it after the Glossary in the spec before you render.
-5. **Use `render.py` (included alongside this skill) instead of hand-writing the HTML page.** Write a small JSON content spec (title, subtitle, slug, an optional `favicon` emoji loosely related to the topic — defaults to 🧠 if omitted — sections each with prose/diagram HTML and an embedded 3-question quiz, and an optional `ui` object only when the page is in a language other than English) and run:
+6. **Use `render.py` (included alongside this skill) instead of hand-writing the HTML page.** Write a small JSON content spec (title, subtitle, slug, an optional `favicon` emoji loosely related to the topic — defaults to 🧠 if omitted — sections each with prose/diagram HTML and an embedded 3-question quiz, and an optional `ui` object only when the page is in a language other than English) and run:
    ```
    python ~/.claude/skills/mayo-interactive-understanding-html/render.py <spec.json>
    ```
    Run `python render.py --help` for the exact JSON schema if you haven't used it recently. It handles all CSS, JavaScript, gating logic, progress bar, TOC, and quiz rendering — you only write content and quiz questions. Keep `render.py` in place (`~/.claude/skills/mayo-interactive-understanding-html/render.py`) so every invocation finds it.
-6. **Read the script's stderr output.** It warns when a quiz's correct option is suspiciously longer than its distractors (see Quiz quality rules below). Rewrite the spec and re-run until there are no warnings — do not hand off a page with unresolved warnings.
-7. Validate before handing off: confirm the file exists, is a complete HTML document, has no external asset dependencies, and that clicking through a section's quiz actually unlocks the next one. Open it in a browser if practical.
-8. Unless the user says otherwise, save `YYYY-MM-DD-<short-descriptive-name>.html` to `~/sDeveloper/Docs` if it exists, else `~/Documents`, else the current folder (this is `render.py`'s default — no `-o` flag needed unless the user wants a different location).
+7. **Read the script's stderr output.** It warns when a quiz's correct option is suspiciously longer than its distractors (see Quiz quality rules below). Rewrite the spec and re-run until there are no warnings — do not hand off a page with unresolved warnings.
+8. Validate before handing off: confirm the file exists, is a complete HTML document, has no external asset dependencies, and that clicking through a section's quiz actually unlocks the next one. Open it in a browser if practical.
+9. Unless the user says otherwise, save `YYYY-MM-DD-<short-descriptive-name>.html` to `~/sDeveloper/Docs` if it exists, else `~/Documents`, else the current folder (this is `render.py`'s default — no `-o` flag needed unless the user wants a different location).
 
 ## Page shape
 

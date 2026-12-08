@@ -1,7 +1,5 @@
 # Review packet and submission strategy (Apple)
 
-Moved out of `SKILL.md`; read in full when building or checking the review packet.
-
 ## Review packet and submission strategy (Apple)
 
 Goal: make the review effortless and boring. Reviews are subjective by design

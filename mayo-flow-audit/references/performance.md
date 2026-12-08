@@ -1,7 +1,5 @@
 # Performance dimension (audit dimension 2)
 
-Moved out of `SKILL.md`; read in full before auditing performance.
-
 2. **Performance.** Start from what the user *waits on*, not from the
    slowest query. Walk each user journey (cold launch, the main action, the
    last step of a flow, every tab and screen entry) and list, per step, the

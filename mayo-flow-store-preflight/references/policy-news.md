@@ -1,6 +1,6 @@
 # Policy changes seen so far (ages fast)
 
-Moved out of `SKILL.md`. Dated; re-check the official pages each time.
+Dated; re-check the official pages each time.
 
 - Apple guideline changes seen so far (re-check <https://developer.apple.com/app-store/review/guidelines/>
   and <https://developer.apple.com/news/> each time, this list ages): Feb 2026 (random/anonymous

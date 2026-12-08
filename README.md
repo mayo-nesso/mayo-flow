@@ -30,7 +30,7 @@ Clone the repo, then link the skills (from the repo root):
 
 ```
 mkdir -p ~/.claude/skills
-for d in mayo-flow-*; do ln -s "$PWD/$d" ~/.claude/skills/"$d"; done
+for d in mayo-flow-* mayo-interactive-* explain-diff-html; do ln -s "$PWD/$d" ~/.claude/skills/"$d"; done
 ```
 
 The skills work on their own: call any of them by hand with

@@ -35,7 +35,7 @@ write to the repo in English.
 ## 4. Goal-Driven Execution
 
 - Transform tasks into verifiable goals (see Testing below for how — TDD is the default path to a verifiable goal).
-- The main thread coordinates; action requests (implement, test, refactor, review, rewrite docs) go to fresh agents with specific context. See `mayo-flow-delegate`.
+- Delegate implementation, tests, refactors, reviews and doc rewrites to fresh agents with specific context when the piece is big enough to repay the agent's start-up reading (a ticket, an independent component, a review). The main thread keeps decisions, questions, merges and short checks, and makes one-line or trivial edits itself. See `mayo-flow-delegate`.
 - For multi-step tasks, state a brief plan with a verify step for each stage before starting.
 - Strong success criteria let you loop independently. If criteria are weak, ask before implementing.
 
@@ -94,37 +94,22 @@ A project-level plan/roadmap doc (e.g. `PLAN.md`) belongs inside `docs/`
 
 ## 9. Workflow skills
 
-Rules 5-8 above are implemented as callable skills in `~/.claude/skills/`,
-not just prose to reinterpret each time. Use them instead of improvising:
-
-- `mayo-flow-project-init` — first step of a new project: `git init`, `.gitignore`, the `docs/` lifecycle folders (`00_phases`, `10_features`, `20_fix-plans`, `50_audits`), `docs/PLAN.md`, `docs/structure.md` and a root `CLAUDE.md`.
-- `mayo-flow-gitignore` — create/extend a `.gitignore` matching the project's actual stack(s) plus universal OS/editor/secrets cruft. Use when a repo is brand new.
-- `mayo-flow-feature-start` — start a feature: `feature/<slug>` branch, grill, spec first (in its own feature folder), then tickets for medium/large features.
-- `mayo-flow-grill-prep` — prepare a grill's decision tree (research, options, recommended answers) in an isolated Opus run. Called by `mayo-flow-grill`.
-- `mayo-flow-spec` — write the feature's `spec.md` from `grill.md` in an isolated Opus run. Called by `mayo-flow-feature-start`.
-- `mayo-flow-grill` — one-question-at-a-time interview with a recommended answer each time, to resolve every open decision of a plan before the spec. Called by `mayo-flow-feature-start`; usable standalone.
-- `mayo-flow-tickets` — split a feature spec into tracer-bullet tickets (vertical slices with blocking edges) as markdown files in the feature folder. Called by `mayo-flow-feature-start`.
-- `mayo-flow-design` — single entry point for UI/design work: says which Impeccable command to run at which stage. Called by `mayo-flow-feature-start`, `mayo-flow-tickets`, `mayo-flow-branch-finish`, `mayo-flow-audit` and `mayo-flow-project-init` when the work touches UI; usable standalone.
-- `mayo-flow-fix-start` — start a fix: `fix/<slug>` branch, then the fix-plan, committed alone.
-- `mayo-flow-delegate` — the main thread coordinates; implementation, tests, refactors, reviews and doc rewrites go to fresh agents with specific context (worktree per parallel agent, coordinator verifies every hand-back).
-- `mayo-flow-run-tests` — detect and run the project's full verification suite (test/typecheck/lint); run before every commit, not just at the end.
-- `mayo-flow-branch-finish` — gate on the full suite, merge `--no-ff`, archive the spec/fix-plan once fully done, update the project's structure doc if one exists, and check whether a periodic audit is due.
-- `mayo-flow-audit` — run a security/performance/code-quality/patterns audit on request or when `mayo-flow-branch-finish` flags one as due.
-- `mayo-flow-store-preflight` — check a built iOS .ipa or Android .aab (and a manual checklist) before uploading to App Store Connect / Google Play.
-- `mayo-flow-handoff` — before a `/clear`, write a temporary `.claude/handoff.md` and report anything uncommitted; after it, resume from that file.
-- `mayo-flow-initial-discovery` — pass to find loose ends and stress the plan before building: review what exists, research similar products and rules with links, roast the assumptions across every aspect of the app, settle open questions in short guided rounds, and write every answer into PLAN, phases and specs. Use after PLAN/specs exist and before the next phase, or when the user asks what they are missing or says "roast me".
+Rules 5-8 above are implemented as the `mayo-flow-*` skills in
+`~/.claude/skills/`; each skill description says what it does and when it
+applies. Use them instead of improvising.
 
 Invoke `mayo-flow-project-init` as the very first step of a new project (it
 runs `mayo-flow-gitignore` itself; use `mayo-flow-gitignore` alone only to
 extend an existing repo), `mayo-flow-feature-start`/`mayo-flow-fix-start` at the start of any
 non-trivial feature or fix, and `mayo-flow-branch-finish` when it's ready to
 merge — don't wait for the user to ask for the skill by name.
+Run `mayo-flow-run-tests` before every commit, not just at the end.
 
 # Timeless constraints (not a checklist)
 
 When two principles collide, pick the one that cuts future cost in THIS codebase.
 
-HARD RULE: refactor to the principle FIRST, then change behavior.
+When a change does not fit these principles, first refactor the code it has to touch (own commit, tests green), then change behavior. Leave the rest alone (section 3).
 
 1. Separation of Concerns — one kind of work per part (UI / domain / persistence / infra). Root principle.
 2. Encapsulation / Information Hiding — small stable contract; hide internals.

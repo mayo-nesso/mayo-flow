@@ -9,9 +9,10 @@ version: 1.3.0
 ## 1. Roles
 
 The main thread coordinates: decisions, questions to the user, merges,
-conflict resolution and short verifications. Agents do the work:
-implementation, tests, refactors, reviews and doc rewrites. Each agent starts
-fresh, so give it specific context; it does not see this conversation.
+conflict resolution, short verifications and one-line or trivial edits. Agents
+take the pieces big enough to repay their start-up reading: implementation,
+tests, refactors, reviews and doc rewrites. Each agent starts fresh, so give it
+specific context; it does not see this conversation.
 
 **Brief rule.** The prompt or brief file of an agent carries only what the
 task needs: the goal, the decisions already made (verbatim, with reasons), the
@@ -50,6 +51,9 @@ sets the model when that skill itself runs; it does not carry over to an Agent c
   text, before any tool call and before the Agent call. It lists every agent
   you plan (implementation, review, suite run) in this format:
   `Models: <ticket or role> -> <model> (<reason>); ...`
+  If a skill has to write the agent's input first (the brief in
+  `mayo-flow-grill-prep`, `grill.md` for `mayo-flow-spec`, spec edits for
+  `mayo-flow-tickets`), write the line after that, right before the Agent call.
   Thinking does not count; the user must see the line to overrule it. If you
   add a model later, write a new `Models:` line before the Agent call that
   first uses it. A project memory or the user's instruction wins over these
@@ -66,7 +70,7 @@ Every agent prompt includes:
   implementing, and report that red output in the hand-back.
 - Run the full suite and report the real output (`mayo-flow-run-tests`).
 - Never chain `git commit` after an unchecked step; use && and check exit codes.
-- Use Edit, not `sed -i` (BSD sed fails silently on macOS).
+- Use Edit, not `sed -i` (BSD sed on macOS parses `-i` differently).
 - Verify `git status` shows the ticket status edit before committing.
 
 ## 5. Merging back

@@ -1,13 +1,13 @@
 ---
 name: mayo-flow-design
 description: "Single entry point for UI/design work inside the mayo-flow process - says which Impeccable command to run at which stage (project init, before the spec, ticket acceptance, branch-finish gate, audit) and how to apply it to native/React Native apps. Called by feature-start, tickets, branch-finish, audit and project-init when the work touches UI; usable standalone."
-version: 1.0.1
+version: 1.0.2
 ---
 
 # Design inside the flow
 
-Design tooling is the **`impeccable` plugin** (`impeccable:impeccable`, tested
-with 4.9.1, Apache 2.0). It is referenced, never copied: do not vendor its
+Design tooling is the **`impeccable` plugin** (`impeccable:impeccable`, written
+against 4.9.1, Apache 2.0). It is referenced, never copied: do not vendor its
 files into `~/.claude/skills` or a project. This skill is the only place the
 flow names its commands, so swapping or adding a design tool means editing
 this file, not the five skills that call it.

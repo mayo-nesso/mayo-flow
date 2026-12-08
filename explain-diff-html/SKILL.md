@@ -65,7 +65,7 @@ Every `<pre><code>` block placed in a narrative section must carry inline commen
 
 Only mark lines that carry real diff signal — an entire excerpt that's 90% green because you pasted the whole new method is noise; trim the excerpt to the lines that actually changed plus the minimum surrounding context needed to read them, and reserve red for a removed line whose disappearance is itself worth noticing (not every reformatted line in the real diff). Never mark a line both add and del — a changed line is a del of the old text and an add of the new one, shown as two lines, not one span with both classes.
 
-**No line break right after a diff span.** `line-add` and `line-del` are block elements, so they already end the line. Do not write `\n` after the closing `</span>`. A `\n` there shows as an empty line in the page. Write the next code line directly after `</span>`. The `\n` before the opening `<span>` is fine. `render.py` now removes that `\n` for you, so a gap cannot reach the page. Still write the spec the right way.
+**No line break right after a diff span.** `line-add` and `line-del` are block elements, so they already end the line. Do not write `\n` after the closing `</span>`. A `\n` there shows as an empty line in the page. Write the next code line directly after `</span>`. The `\n` before the opening `<span>` is fine. `render.py` removes that `\n` as a safety net, but write the spec the right way.
 
 ## Reviewer's take (PR, branch or diff only)
 
@@ -85,10 +85,10 @@ When the target is a PR, branch or diff, every narrative section gets a `"review
 - Ground every item in code you read. Name the identifier. If you only read the diff, say so. Never invent a bug. Mark a guess as `question`.
 - Before you write a possible crash or bug, trace the value to every place that creates it. Follow the type, not a similar name. Use a grep for the constructor or factory, also in later stack layers. Write a `question` only when that trace is not possible.
 - **Investigate first. Do not hand your work to the reader.** A review item that says "check whether X exists" or "I did not check Y" is a failure when you could check it. Run the grep, open the file, trace the call. Only then write the item. Write "I did not check" only for what you cannot reach: a runtime behavior, a service, a repo you do not have, a production payload.
-- **Read the real code of every step in a claim.** A claim about timing, order or a race needs the real body of each call in the chain. Open `LoadAsync`, the event raiser, the factory. Do not reason from the order of lines. Example of the failure: a "missed event while loading" warning, when `LoadAsync` returned an already completed task and nothing could run in between.
+- **Read the real code of every step in a claim.** A claim about timing, order or a race needs the real body of each call in the chain. Open `LoadAsync`, the event raiser, the factory. Do not reason from the order of lines.
 - **Doubt what you cannot see.** Name the part of the system outside your view: a type in another repo, a runtime result, data on a server, a device. Do not state a cause or a consequence there as a fact. Say "from the doc comment" or "I did not read `X`". Put it in a `question` item with the exact thing you could not see.
 - **Check the claim a second time before you publish a `warn` or `bad`.** Ask: what would make this false? Look for that. If you find it, drop the item or lower its tag.
-- When the user asks you to check something, check it in the code first. If your earlier claim was wrong, say so plainly, fix the page, and fix the cause in this skill.
+- When the user asks you to check something, check it in the code first. If your earlier claim was wrong, say so plainly, fix the page, and tell the user if something in this skill led to it.
 - The closing review keeps each item's tag. Do not change a `question` to `warn` or "must check" without new evidence.
 - The closing section also gets a `review` with the overall verdict, a "must fix" list, and what you did not check (for example "I did not run the code or read the tests").
 

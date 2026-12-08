@@ -81,6 +81,7 @@ class ModelClauseTest(unittest.TestCase):
                        "Thinking does not count",
                        "write a new `Models:` line before the Agent call "
                        "that first uses it",
+                       "If a skill has to write the agent's input first",
                        "A project memory or the user's instruction wins"):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, text)
