@@ -1,7 +1,7 @@
 ---
 name: mayo-flow-delegate
 description: "Delegate implementation, tests, refactors, reviews and doc rewrites to fresh agents while the main thread coordinates. Use while working a ticket set, or when the user says delegate, parallel or agents. Not for answering questions or one-line edits."
-version: 1.2.5
+version: 1.3.0
 ---
 
 # Delegate the work, coordinate the result
@@ -12,6 +12,18 @@ The main thread coordinates: decisions, questions to the user, merges,
 conflict resolution and short verifications. Agents do the work:
 implementation, tests, refactors, reviews and doc rewrites. Each agent starts
 fresh, so give it specific context; it does not see this conversation.
+
+**Brief rule.** The prompt or brief file of an agent carries only what the
+task needs: the goal, the decisions already made (verbatim, with reasons), the
+constraints and the paths to read. Never a copy of the conversation, and never
+earlier topics unrelated to the task (other features, audits, past fixes). A
+long conversation is mostly noise to the agent and a cost to the user. When
+the context is more than a few lines, write it to a brief file (the session
+scratchpad, or the feature folder when it belongs in the repo, as `grill.md`
+and `spec.md` do) and point the agent at the path. Use a general-purpose
+agent, not the `fork` type, because a fork inherits the whole conversation.
+The skills `mayo-flow-grill-prep`, `mayo-flow-spec` and `mayo-flow-tickets`
+follow this rule.
 
 ## 2. Models
 
@@ -47,7 +59,8 @@ sets the model when that skill itself runs; it does not carry over to an Agent c
 
 Every agent prompt includes:
 
-- The ticket and spec paths, and the files to read first.
+- The ticket and spec paths, and the files to read first. Context only from
+  the brief rule in section 1, not from the conversation.
 - Constraints: scope, files it must not touch, the branch it works on.
 - Strict TDD: run each new test and see it fail for the right reason before
   implementing, and report that red output in the hand-back.

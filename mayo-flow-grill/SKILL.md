@@ -1,7 +1,7 @@
 ---
 name: mayo-flow-grill
 description: "Interview the user in numbered rounds, with a recommended answer per question, to resolve every open decision of a plan before the spec. Called by mayo-flow-feature-start; also use when the user says \"grill me\". Not for researching what already exists (use mayo-flow-initial-discovery)."
-version: 1.2.3
+version: 1.3.0
 model: opus
 ---
 
@@ -19,17 +19,20 @@ tool. This skill is the lightweight one for a single feature or decision.
 
 ## 1. Prepare
 
-- Model tip, once, before the first question: the `model: opus` setting of
-  this skill only covers the turn it starts in, and the grill takes many
-  turns. If you are not running as an Opus model, tell the user in one or two
-  lines to run `/model opus` (or `/model opusplan` and Shift+Tab into plan
-  mode) before answering, because the grill is where Opus helps most. Do not
-  repeat the tip, and go on with the first question either way.
+- Model tip, only for critical features: the decision tree is already built
+  by a fresh Opus agent (`mayo-flow-grill-prep`), so the interview itself
+  runs fine on Sonnet. Only when the feature is critical (security, RLS,
+  data model, auth, hard-to-reverse schema) and you are not running as an
+  Opus model, tell the user once, in one line, that `/model opus` may help
+  for the interview. Otherwise say nothing about the model. Go on with the
+  first question either way.
 - Invoke `mayo-flow-grill-prep` with the plan and a prep file path in the
   session scratchpad (never inside the repo, so it cannot be committed by
-  mistake). An isolated Opus run reads the code and docs and writes the
-  decision tree grouped by dependency level, with a recommended answer and
-  reason for each decision. Read that file; it is the tree you interview from.
+  mistake). It writes a brief with only this feature's content (never the
+  whole conversation) and launches a fresh Opus agent that reads that brief,
+  the code and the docs, and writes the decision tree grouped by dependency
+  level, with a recommended answer and reason for each decision. Read that
+  file; it is the tree you interview from.
 
 ## 2. Interview
 
@@ -66,8 +69,20 @@ End with a short list: each decision, the chosen answer, and the reason. Mark
 anything left open and why.
 
 - When called by `mayo-flow-feature-start`, write this list to the `grill.md`
-  path it gave you (in English). `mayo-flow-spec` reads that file in an
-  isolated run with no access to the conversation, so every decision, answer
+  path it gave you (in English). `mayo-flow-spec` reads that file in a
+  fresh agent with no access to the conversation, so every decision, answer
   and reason must be in it, plus the open items, and the ADR paths if any.
 - When used standalone, show the list in chat and offer to save it in the
   project's docs folder (written in English, like all repo-facing text).
+
+## 4. Opus review (critical features only)
+
+Same criterion as the model tip in step 1. After `grill.md` is written and
+before `mayo-flow-spec` runs, launch a fresh agent (general-purpose,
+`model: opus`, never a fork) whose only brief is the `grill.md` path plus the
+docs and code paths it relies on. It checks the answers against each other,
+the code and the docs: contradictions, gaps the spec will trip on, decisions
+that are hard to reverse with no reason given. It writes findings to the
+scratchpad and changes nothing. Relay the findings to the user, settle each
+one, update `grill.md`, then hand over to the spec. Skip this step for
+non-critical features.
