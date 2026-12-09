@@ -1,7 +1,7 @@
 ---
 name: mayo-flow-feature-start
 description: "Start a feature spec-first: feature/<slug> branch, grill, spec, then tickets. Use when the user wants to start, plan or spec a new feature. Not for bug fixes (use mayo-flow-fix-start) or chores."
-version: 1.3.5
+version: 1.3.6
 ---
 
 # Start a new feature
@@ -9,6 +9,10 @@ version: 1.3.5
 This project's workflow is spec-first, branch-per-feature, TDD-oriented. This
 skill sets up both before a single line of implementation code is written.
 Flow: branch → grill → spec (in a feature folder) → tickets → TDD loop.
+
+Start the feature in a fresh session (`/clear`, or `mayo-flow-handoff`) when
+the conversation is long: the grill prep is a fork and its cost grows with the
+conversation.
 
 Argument: a short description of the feature. If none was given, ask for one
 (a few words is enough to derive a slug from).
