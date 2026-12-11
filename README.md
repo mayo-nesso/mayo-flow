@@ -46,8 +46,8 @@ done). Pick one:
   want by hand. Your own rules stay untouched.
 
 `mayo-flow-design` needs the `impeccable` plugin when the work touches UI.
-`grill-prep`, `spec` and `tickets` run as Opus subagents, which costs more
-than the main model.
+`grill-prep` runs as an Opus fork; `spec` and `tickets` run as fresh Opus
+agents. All three cost more than the main model.
 
 ## Flow
 

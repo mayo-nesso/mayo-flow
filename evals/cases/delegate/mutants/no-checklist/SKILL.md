@@ -23,8 +23,10 @@ the context is more than a few lines, write it to a brief file (the session
 scratchpad, or the feature folder when it belongs in the repo, as `grill.md`
 and `spec.md` do) and point the agent at the path. Use a general-purpose
 agent, not the `fork` type, because a fork inherits the whole conversation.
-The skills `mayo-flow-grill-prep`, `mayo-flow-spec` and `mayo-flow-tickets`
-follow this rule.
+The skills `mayo-flow-spec` and `mayo-flow-tickets` follow this rule. Their
+input is in files, and they run late, when the conversation is long.
+`mayo-flow-grill-prep` is a fork on purpose: it runs at the start of a
+feature, when the conversation is short and a fork costs less.
 
 ## 2. Models
 

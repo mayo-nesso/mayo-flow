@@ -1,7 +1,7 @@
 ---
 name: mayo-flow-grill
 description: "Interview the user in numbered rounds, with a recommended answer per question, to resolve every open decision of a plan before the spec. Called by mayo-flow-feature-start; also use when the user says \"grill me\". Not for researching what already exists (use mayo-flow-initial-discovery)."
-version: 1.3.0
+version: 1.3.1
 ---
 
 # Grill a plan
@@ -19,7 +19,7 @@ tool. This skill is the lightweight one for a single feature or decision.
 ## 1. Prepare
 
 - Model tip, only for critical features: the decision tree is already built
-  by a fresh Opus agent (`mayo-flow-grill-prep`), so the interview itself
+  by an Opus fork (`mayo-flow-grill-prep`), so the interview itself
   runs fine on Sonnet. Only when the feature is critical (security, RLS,
   data model, auth, hard-to-reverse schema) and you are not running as an
   Opus model, tell the user once, in one line, that `/model opus` may help
@@ -27,11 +27,9 @@ tool. This skill is the lightweight one for a single feature or decision.
   first question either way.
 - Invoke `mayo-flow-grill-prep` with the plan and a prep file path in the
   session scratchpad (never inside the repo, so it cannot be committed by
-  mistake). It writes a brief with only this feature's content (never the
-  whole conversation) and launches a fresh Opus agent that reads that brief,
-  the code and the docs, and writes the decision tree grouped by dependency
-  level, with a recommended answer and reason for each decision. Read that
-  file; it is the tree you interview from.
+  mistake). It reads the code and docs and writes the decision tree grouped
+  by dependency level, with a recommended answer and reason for each
+  decision. Read that file; it is the tree you interview from.
 
 ## 2. Interview
 
