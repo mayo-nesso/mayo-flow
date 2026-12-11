@@ -74,6 +74,7 @@ flowchart TD
 - **UI:** `design` is the single entry point for Impeccable commands; `project-init`, `feature-start`, `tickets`, `branch-finish` and `audit` call it when the work touches UI.
 - **Release:** `store-preflight` before uploading an .ipa/.aab.
 - **Context:** `handoff` leaves a handoff before `/clear` and resumes from it.
+- **Depth:** `reprompt` rewrites the task you are on into a deeper version (raw material, real methods, an independent check). It does not add scope.
 
 ## Tests
 
