@@ -78,7 +78,7 @@ skill (`--skill-ref` accepts only the working tree).
 
 ### Sonnet fork against Opus fork (2026-12-12, 3 trials per cell)
 
-The fork skill with `model: sonnet` (the `sonnet` mutant). The main thread is
+The fork skill with `model: sonnet` (the `sonnet` mutant; after `tickets` moved to Sonnet, its mutant is `opus` instead). The main thread is
 Opus in every run. Judge by Opus. Cost is USD per trial.
 
 | Case | Opus fork cost | Sonnet fork cost | Opus fork judge | Sonnet fork judge |
@@ -104,6 +104,9 @@ Nothing was changed in the skills: both still use `model: opus`.
 ## Decision
 
 `mayo-flow-grill-prep`, `mayo-flow-spec` and `mayo-flow-tickets` are forks.
+`tickets` runs on Sonnet (2026-12-12): half the cost or less, and the same
+checks and judge in 3 trials. `grill-prep` and `spec` stay on Opus: Sonnet
+saves about 0.07 USD per spec and scored lower on 3 of 4 cases.
 The rules for a fresh agent are in `mayo-flow-delegate`, section "Fork or
 fresh agent": the default is a fork, and a fresh agent needs 3 of 5 rules.
 
