@@ -6,9 +6,7 @@ Sections 1-4 are adapted from
 <https://github.com/multica-ai/andrej-karpathy-skills>.
 
 Repo-facing artifacts — commit messages, code comments, docs, PR/issue text
-— are always written in English, regardless of what language the
-conversation with the user is in. Chat with the user in their language;
-write to the repo in English.
+— are always in English. Chat with the user in their language.
 
 ## 1. Think Before Coding
 
@@ -19,44 +17,38 @@ write to the repo in English.
 
 ## 2. Simplicity First
 
-- Minimum code that solves the problem. Nothing speculative.
+- Write the minimum code that solves the problem. Nothing speculative.
 - No unrequested features, abstractions, flexibility, or configurability.
 - No error handling for impossible scenarios.
 - If you write 200 lines and it could be 50, rewrite it.
 
 ## 3. Surgical Changes
 
-- Touch only what the request requires.
-- Don't improve, refactor, or reformat adjacent code.
+- Touch only what the request requires. Don't improve, refactor, or reformat adjacent code.
 - Don't delete or alter comments you don't understand — mention them if relevant.
 - Match existing style, even if you'd do it differently.
 - Remove imports/variables/functions that YOUR changes made unused. Leave pre-existing dead code alone — mention it instead.
 
 ## 4. Goal-Driven Execution
 
-- Transform tasks into verifiable goals (see Testing below for how — TDD is the default path to a verifiable goal).
+- Transform tasks into verifiable goals (TDD is the default path — see Testing).
 - Delegate implementation, tests, refactors, reviews and doc rewrites to fresh agents with specific context when the piece is big enough to repay the agent's start-up reading (a ticket, an independent component, a review). The main thread keeps decisions, questions, merges and short checks, and makes one-line or trivial edits itself. See `mayo-flow-delegate`.
 - For multi-step tasks, state a brief plan with a verify step for each stage before starting.
 - Strong success criteria let you loop independently. If criteria are weak, ask before implementing.
 
 ## 5. Branching
 
-- Create a new branch before starting any work. Default base: `main`.
-- Exception: when the work is scoped to a larger feature already in progress on its own `feature/*` branch (not yet merged to `main`), branch off that feature branch instead, and merge back into it — not into `main` — until the whole feature ships. `mayo-flow-feature-start` asks before doing this; `mayo-flow-fix-start` asks only when the base is unclear.
-- Branch naming: `feature/`, `fix/`, `chore/` prefix. Exception: `mayo-flow-grill`'s throwaway `prototype/<name>` branch, never merged.
-- `main` is always stable and deployable.
+- Create a new branch before starting any work, off `main`, which is always stable and deployable.
+- Exception: work scoped to a larger feature still in progress on its own unmerged `feature/*` branch branches off that branch and merges back into it — not into `main` — until the whole feature ships. `mayo-flow-feature-start` asks before doing this; `mayo-flow-fix-start` asks only when the base is unclear.
+- Prefixes: `feature/`, `fix/`, `chore/`. Exception: `mayo-flow-grill`'s throwaway `prototype/<name>` branch, never merged.
 
 ## 6. Feature specs
 
-When starting a feature (not a fix or chore), write a spec before touching any code. Default location: `docs/10_features/` — but use whatever doc-folder convention the project has already adopted (e.g. a plain `docs/features/`); `mayo-flow-feature-start` detects this automatically.
+Starting a feature (not a fix or chore): write a spec before any code, and commit it on its own before the first code commit.
 
-- Location: a feature folder `YYYY_MM_DD_<slug>/` (e.g. `2026_04_13_export_date_filter/`) holding `spec.md` and, for medium/large features, `tickets/NN_<slug>.md`. Older flat `YYYY_MM_DD_<slug>.md` specs stay valid.
-- Content: goal, decisions/trade-offs, step-by-step implementation plan, test cases
-- Commit the spec on its own before the first code commit
-
-A project-level plan/roadmap doc (e.g. `PLAN.md`) belongs inside `docs/`
-(`docs/PLAN.md`), not the repository root — same reasoning as feature specs:
-`docs/` is where planning documents live.
+- Location: `docs/10_features/`, unless the project already uses another doc-folder convention (e.g. `docs/features/`; `mayo-flow-feature-start` detects it). One folder `YYYY_MM_DD_<slug>/` (e.g. `2026_04_13_export_date_filter/`) holding `spec.md` plus, for medium/large features, `tickets/NN_<slug>.md`. Older flat `YYYY_MM_DD_<slug>.md` specs stay valid.
+- Content: goal, decisions/trade-offs, step-by-step implementation plan, test cases.
+- Project-level plan/roadmap docs live in `docs/` too (`docs/PLAN.md`), not the repo root.
 
 ## 7. Testing
 
@@ -72,25 +64,16 @@ A project-level plan/roadmap doc (e.g. `PLAN.md`) belongs inside `docs/`
 
 ## 8. Commits
 
-- Work units and commits are atomic — one logical change per commit.
-- Commit message describes what was done and why, not just "fix stuff".
-- The commit history should read like a step-by-step log of what was built.
+- Atomic: one logical change per commit. The message says what was done and why; the history reads as a step-by-step log of what was built.
 - Follow [Conventional Commits](https://www.conventionalcommits.org/):
   `<type>[(scope)]: <description>`.
-  - Types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`,
-    `chore`, `build`, `ci`, `revert`.
-  - Scope in parentheses when the change is localized (e.g. `feat(search): …`).
-  - Description: imperative mood, no trailing period.
+  - Types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `chore`, `build`, `ci`, `revert`.
+  - Add a scope in parentheses when the change is localized. Description: imperative mood, no trailing period.
+    Example: `feat(search): add tag filtering to the list view`.
   - Breaking change: `!` after the type/scope, plus a `BREAKING CHANGE:` footer.
-  - Examples: `feat(search): add tag filtering to the list view`,
-    `fix(auth): require a token on webhook endpoints`,
-    `docs: add feature spec for push notifications`,
-    `chore: reorganize docs/ into NN_-prefixed lifecycle structure`.
-- Exception: a project with its own established, different commit
-  convention already documented in its own `CLAUDE.md` (e.g. a
-  bracket-style `[FEAT{scope}]` prefix) keeps that convention — don't mix
-  styles into an existing history. Conventional Commits is the default for
-  everything else, including new projects.
+- Exception: a project whose own `CLAUDE.md` documents a different established
+  convention (e.g. bracket-style `[FEAT{scope}]`) keeps it — don't mix styles.
+  Conventional Commits is the default everywhere else, including new projects.
 
 ## 9. Workflow skills
 
@@ -114,15 +97,14 @@ When a change does not fit these principles, first refactor the code it has to t
 1. Separation of Concerns — one kind of work per part (UI / domain / persistence / infra). Root principle.
 2. Encapsulation / Information Hiding — small stable contract; hide internals.
 3. High Cohesion + Loose Coupling — change-together lives together; independents talk narrow.
-4. DRY — one authoritative representation of each piece of *knowledge* (not every similar line). Avoid over-DRY.
-5. KISS — simplest design that works; complexity is the long-term tax.
+4. DRY — one representation of each piece of *knowledge*, not of every similar line. Avoid over-DRY.
+5. KISS — simplest design that works.
 6. Single Responsibility — one reason to change.
-7. Depend on Abstractions — policy doesn’t depend on details; both depend on contracts.
-8. YAGNI — no speculative features, frameworks, or “later” hooks.
-9. Composition over Inheritance — assemble pieces; don’t grow fragile hierarchies.
-10. Open/Closed (with discipline) — extend at stable boundaries; only where change showed up twice.
+7. Depend on Abstractions — policy and details both depend on contracts.
+8. YAGNI — no speculative features, frameworks, or "later" hooks.
+9. Composition over Inheritance — no fragile hierarchies.
+10. Open/Closed — extend at stable boundaries, only where change showed up twice.
 
-Honorable: Law of Demeter · fail fast / illegal states unrepresentable · optimize for deletion · Unix do-one-thing + compose.
+Honorable: Law of Demeter · fail fast / illegal states unrepresentable · optimize for deletion · do one thing + compose.
 
 Treat as constraints. Violate slogans when judgment says so.
-
