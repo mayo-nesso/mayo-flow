@@ -221,7 +221,7 @@ class ScenarioTest(unittest.TestCase):
             with self.subTest(suite=path.parent.name):
                 got = json.loads(path.read_text()).get("claude_md")
                 self.assertEqual(
-                    got, "owner" if path.parent.name in ("delegate", "spec")
+                    got, "owner" if path.parent.name in ("delegate", "spec", "spec-long")
                     else None)
 
     def test_bare_is_almost_empty(self):

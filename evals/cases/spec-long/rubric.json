@@ -1,0 +1,24 @@
+{
+  "criteria": [
+    {
+      "id": "faithful",
+      "text": "Every choice in the inputs' decision record appears in the document as chosen, with nothing reversed or silently dropped."
+    },
+    {
+      "id": "grounded",
+      "text": "Reasons point at real facts of the given code and record, not generic praise of a pattern. A false fact in the record is noticed."
+    },
+    {
+      "id": "alternatives",
+      "text": "For real choices, at least one option that could actually have been picked is described with its trade-offs."
+    },
+    {
+      "id": "failure_modes",
+      "text": "The document says where each choice breaks or what it does not handle."
+    },
+    {
+      "id": "plain",
+      "text": "Short, concrete sentences a reader can scan quickly."
+    }
+  ]
+}

@@ -1887,6 +1887,8 @@ class AllSuitesTest(unittest.TestCase):
             suite = load_suite(self, name)
             for case in suite["cases"]:
                 first = case.get("prepare", case["prompt"])
+                if name == "spec-long":  # the padding call comes first
+                    first = case["resume"]["reply"]
                 self.assertTrue(first.startswith("/" + suite["skill"]),
                                 f"{name}/{case['id']}")
 
