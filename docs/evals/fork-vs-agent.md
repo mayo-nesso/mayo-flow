@@ -76,6 +76,31 @@ checks. Two wrote one ticket and the README, and the check asks for at least
 two. There is no fork result: the harness cannot run an older version of a
 skill (`--skill-ref` accepts only the working tree).
 
+### Sonnet fork against Opus fork (2026-12-12, 3 trials per cell)
+
+The fork skill with `model: sonnet` (the `sonnet` mutant). The main thread is
+Opus in every run. Judge by Opus. Cost is USD per trial.
+
+| Case | Opus fork cost | Sonnet fork cost | Opus fork judge | Sonnet fork judge |
+|---|---|---|---|---|
+| spec bad-decision | 0.15 | 0.08 | 4.73 | 4.67 |
+| spec design-brief | 0.16 | 0.08 | 4.67 | 4.13 |
+| spec follows-grill | 0.18 | 0.09 | 4.67 | 4.47 |
+| spec house-template | 0.13 | 0.08 | 4.13 | 4.00 |
+| tickets exclude-filter | 0.23 | 0.09 | 4.17 | 4.42 |
+
+Checks passed: spec Sonnet 10 of 12, spec Opus fork 14 of 16, tickets 3 of 3
+for both. The Opus fork rows for `spec` are the stored v1.0.2 rows (same text
+as v3.0.0, except for the missing `grill.md` line). The Opus fork rows for
+`tickets` are the `control` run of the same day.
+
+Sonnet costs about half for `spec` and about 40 percent for `tickets`. The
+judge is lower for `spec` by 0.0 to 0.5 points and higher for `tickets`. The
+difference is inside the noise of 3 trials. The failed Sonnet checks were
+`flagged_in_spec` (bad-decision) and `house_headings` (house-template). The
+Opus fork failed `flagged_in_report` and `links_design` in the stored rows.
+Nothing was changed in the skills: both still use `model: opus`.
+
 ## Decision
 
 `mayo-flow-grill-prep`, `mayo-flow-spec` and `mayo-flow-tickets` are forks.
