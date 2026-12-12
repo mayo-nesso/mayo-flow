@@ -7,10 +7,10 @@ SKILL = DIR / "SKILL.md"
 
 
 class TicketsSkillTest(unittest.TestCase):
-    def test_runs_as_an_opus_fork_without_a_worker_file(self):
+    def test_runs_as_a_sonnet_fork_without_a_worker_file(self):
         front = SKILL.read_text(encoding="utf-8").split("---", 2)[1]
         self.assertIn("context: fork", front)
-        self.assertIn("model: opus", front)
+        self.assertIn("model: sonnet", front)
         self.assertFalse((DIR / "worker.md").exists())
 
     def test_keeps_the_ticket_template_and_the_parallel_plan(self):

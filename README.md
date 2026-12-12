@@ -46,8 +46,8 @@ done). Pick one:
   want by hand. Your own rules stay untouched.
 
 `mayo-flow-design` needs the `impeccable` plugin when the work touches UI.
-`grill-prep` runs as an Opus fork; `spec` and `tickets` run as fresh Opus
-agents. All three cost more than the main model.
+`grill-prep` and `spec` run as Opus forks; `tickets` runs as a Sonnet fork.
+The Opus forks cost more than a Sonnet main model.
 
 ## Flow
 
@@ -58,7 +58,7 @@ flowchart TD
     FS[feature-start] --> grill
     grill --> prep[grill-prep<br/>Opus fork]
     FS --> spec[spec<br/>Opus fork]
-    FS --> tickets[tickets<br/>Opus fork]
+    FS --> tickets[tickets<br/>Sonnet fork]
     FX[fix-start]
     FS --> tests[run-tests]
     FX --> tests

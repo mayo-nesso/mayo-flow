@@ -32,6 +32,12 @@ class ForkChoiceTest(unittest.TestCase):
                 encoding="utf-8").split("---", 2)[1]
             self.assertIn("context: fork", front, name)
 
+    def test_no_doc_calls_spec_or_tickets_a_fresh_agent(self):
+        start = (ROOT / "mayo-flow-feature-start" / "SKILL.md").read_text()
+        readme = (ROOT / "README.md").read_text()
+        self.assertNotIn("fresh Opus agent", start)
+        self.assertNotIn("fresh Opus", readme)
+
 
 if __name__ == "__main__":
     unittest.main()
