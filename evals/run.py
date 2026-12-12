@@ -1,5 +1,5 @@
 """Eval runner CLI: `run <suite>`, `judge <suite>`, `decisions <suite>`,
-`recheck <suite>` and `report <suite>`.
+`recall <suite>`, `recheck <suite>` and `report <suite>`.
 
 suite.json shape: {"skill": "<skill dir>", "fixture": "<name>",
 "checks": [<check names>], "cases": [{"id": ..., "prompt": ...}]}
@@ -19,6 +19,7 @@ The fixture source is evals/fixtures/<name>/ (an optional setup.sh in it
 builds branches after the initial commit, see prepare_fixture).
 """
 import argparse
+import functools
 import json
 import os
 import shlex
@@ -32,7 +33,7 @@ from pathlib import Path
 
 from evals import (block_skills_hook, judge, mutant as mutant_mod, record,
                    recheck, snapshot)
-from evals.checks import CASE_TRACE_KEYS, fact_checks, run_checks
+from evals.checks import CASE_TRACE_KEYS, Q_ITEM_RE, fact_checks, run_checks
 from evals.claude_env import claude_env
 from evals.report import load_results, render_report
 from evals.skillref import WORKING_TREE
@@ -123,6 +124,9 @@ def check_condition(case, condition):
         raise SystemExit(f"case {case['id']} has two phases: use --condition "
                          f"skill, casual or floor, not {condition} (baseline "
                          f"needs a \"direct\" prompt)")
+    if "resume" in case and condition == "baseline":
+        raise SystemExit(f"case {case['id']} has a resume loop: --condition "
+                         f"baseline has no interview to compare")
     if not two_phase and condition in ("casual", "floor"):
         raise SystemExit(f"--condition {condition} needs a two-phase case "
                          f"(with \"prepare\"); {case['id']} has none")
@@ -149,10 +153,12 @@ def _hook_settings(allow_writes, block_skills):
 
 
 def _claude_cmd(claude_bin, prompt, *, model, budget, plain,
-                allow_writes=(), extra=()):
+                allow_writes=(), extra=(), resume_id=None):
     cmd = [claude_bin, "-p", prompt, "--output-format", "stream-json",
            "--verbose", "--permission-mode", "acceptEdits",
            "--allowed-tools", ALLOWED_TOOLS]
+    if resume_id:
+        cmd += ["--resume", resume_id]
     settings = _hook_settings(allow_writes, block_skills=plain)
     if settings:
         cmd += ["--settings", settings]
@@ -246,11 +252,80 @@ def _both_phases(first, second):
     return total
 
 
+def _all_calls(traces):
+    """The last trace summary with turns, time and tokens summed over all
+    calls of a resume trial. The cost is not summed: the cost of a resumed
+    call is cumulative, so the trial cost is the last cost reported."""
+    total = functools.reduce(_both_phases, traces)
+    costs = [t["cost_usd"] for t in traces if t.get("cost_usd") is not None]
+    total["cost_usd"] = costs[-1] if costs else None
+    return total
+
+
 def _parse(trace_path):
     try:
         return parse_trace(trace_path)
     except Exception:  # noqa: BLE001  (empty or cut trace of a failed call)
         return {}
+
+
+def _resume_trace(traces):
+    """The summed trace of a resume trial (see `_all_calls`), with the events
+    of every call and `replies`: one reply per call, in order."""
+    total = _all_calls(traces)
+    total["events"] = [e for t in traces for e in t.get("events", [])]
+    total["replies"] = [t.get("result_text") or "" for t in traces]
+    return total
+
+
+def _reply_text(replies):
+    """Every reply, each under a `--- reply N ---` line."""
+    return "\n".join(f"--- reply {n} ---\n{r}"
+                     for n, r in enumerate(replies, 1))
+
+
+def _run_resume(resume, prompt, *, repo, trace_path, claude_bin, call,
+                timeout):
+    """The calls of a resume case: the first call runs `prompt`, each next
+    one resumes the session with the reply. Stops when a file matches
+    `until` and the last reply holds no `Q<n>` item, at `max_calls`, after a
+    failed call, or when the budget or the time of the trial is used up. Each call gets the budget and the time
+    that are left.
+    Returns a list of (path, trace summary, error), one per call."""
+    calls = []
+    budget = float(call["budget"]) if call.get("budget") else None
+    deadline = time.monotonic() + timeout
+    spent = 0.0
+    for n in range(1, resume["max_calls"] + 1):
+        path = trace_path.with_name(f"{trace_path.stem}.call{n}.jsonl")
+        time_left = deadline - time.monotonic()
+        if n > 1 and (budget is not None and budget - spent <= 0
+                      or time_left <= 0):
+            break
+        call_args = dict(call)
+        if budget is not None:
+            call_args["budget"] = f"{budget - spent:g}"
+        if n == 1:
+            cmd = _claude_cmd(claude_bin, prompt, **call_args)
+        else:
+            session_id = calls[-1][1].get("session_id")
+            if not session_id:
+                calls[-1] = calls[-1][:2] + (
+                    "no session_id in the trace, cannot resume",)
+                break
+            cmd = _claude_cmd(claude_bin, resume["reply"],
+                              resume_id=session_id, **call_args)
+        error = _invoke(cmd, repo, path, time_left)
+        summary = _parse(path)
+        # The reported cost is cumulative over the session: keep the latest.
+        spent = summary.get("cost_usd") or spent
+        calls.append((path, summary, error))
+        # A draft file may come before the user answers: wait for a reply
+        # that holds no open question.
+        asks = Q_ITEM_RE.search(summary.get("result_text") or "")
+        if error or (any(repo.glob(resume["until"])) and not asks):
+            break
+    return calls
 
 
 def run_trial(*, name, case, suite, suite_hash, trial, evals_dir, repo_root,
@@ -289,11 +364,14 @@ def run_trial(*, name, case, suite, suite_hash, trial, evals_dir, repo_root,
         task = (f"Earlier session:\n{strip_skill(case['prepare'], skill)}\n\n"
                 f"New session, after the context was cleared:\n{task}")
 
-    error, phase1, first = None, None, {}
+    error, phase1, first, resumed = None, None, {}, []
     with tempfile.TemporaryDirectory() as tmp:
         repo = Path(tmp) / "fixture"
+        # Read the suite fixture only when the case has none: a suite may
+        # set the fixture per case and have no top-level key.
+        fixture = case["fixture"] if "fixture" in case else suite["fixture"]
         prepare_fixture(
-            evals_dir / "fixtures" / case.get("fixture", suite["fixture"]),
+            evals_dir / "fixtures" / fixture,
             repo, run_setup=case.get("fixture_setup", True))
         if hermetic and plain:
             # No skills to block in the fixture, and project settings hide
@@ -323,14 +401,23 @@ def run_trial(*, name, case, suite, suite_hash, trial, evals_dir, repo_root,
                     and "direct" in case else
                     strip_skill(case["prompt"], skill) if plain
                     else case["prompt"])
-            error = _invoke(_claude_cmd(claude_bin, last, **call),
-                            repo, trace_path, timeout)
+            if "resume" in case:
+                resumed = _run_resume(
+                    case["resume"], last, repo=repo, trace_path=trace_path,
+                    claude_bin=claude_bin, call=call, timeout=timeout)
+                trace_path = resumed[-1][0]
+                error = next((e for _, _, e in resumed if e), None)
+            else:
+                error = _invoke(_claude_cmd(claude_bin, last, **call),
+                                repo, trace_path, timeout)
         else:
             trace_path.touch()
         # Past this point the (expensive) claude call is done: never lose it.
         trace, checks, check_error, observed = {}, {}, None, {}
         try:
             trace = parse_trace(trace_path)
+            if resumed:  # facts see every call, not only the last
+                trace = _resume_trace([t for _, t, _ in resumed])
             for key in CASE_TRACE_KEYS:  # read by the delegate checks
                 if key in case:
                     trace[key] = case[key]
@@ -342,10 +429,11 @@ def run_trial(*, name, case, suite, suite_hash, trial, evals_dir, repo_root,
         try:
             snapshot.write_snapshot(
                 snapshot.snapshot_path(trace_path),
-                snapshot.take_snapshot(repo, base, prompt=task,
-                                       result_text=trace.get("result_text"),
-                                       inputs=case.get("judge_inputs"),
-                                       planted=planted))
+                snapshot.take_snapshot(
+                    repo, base, prompt=task,
+                    result_text=_reply_text(trace.get("replies", [])) if resumed
+                    else trace.get("result_text"),
+                    inputs=case.get("judge_inputs"), planted=planted))
         except Exception as e:  # noqa: BLE001
             error = _join(error, f"snapshot failed: {e!r}")
         if check_error is None:
@@ -373,6 +461,10 @@ def run_trial(*, name, case, suite, suite_hash, trial, evals_dir, repo_root,
                                   "not run" if phase1 and phase1["error"]
                                   else error)}
         trace = _both_phases(first, trace)
+    if resumed:
+        # Each call's cost_usd is the raw value: cumulative over the session.
+        extra = {"calls": [_phase(t, rel(p), e) for p, t, e in resumed]}
+        trace = _resume_trace([t for _, t, _ in resumed])
     skill_dir = Path(repo_root) / skill
     try:
         rec = record.build_record(
@@ -416,6 +508,30 @@ def _stop(limit, what):
     """End the batch: the usage limit makes every further call fail."""
     raise SystemExit(f"usage limit reached: {limit} - stopped before "
                      f"writing {what}; rerun after the reset")
+
+
+def recall_suite(*, evals_dir, results_path, suite, claude_bin, model):
+    """Label the key items of every unlabelled trial of `suite`."""
+    suite_path = evals_dir / "cases" / suite / "suite.json"
+    cases = json.loads(suite_path.read_text(encoding="utf-8"))["cases"]
+    by_case = {c["id"]: c["key"] for c in cases if c.get("key")}
+    for rec in judge.unrecalled(load_results(results_path), by_case, model):
+        label = f"{rec['case_id']} trial {rec['trial']} ({rec['trace_path']})"
+        if not snapshot.snapshot_path(
+                evals_dir.parent / rec["trace_path"]).is_file():
+            print(f"{label}: no snapshot, skipped")
+            continue
+        try:
+            line = judge.judge_recall(
+                evals_dir=evals_dir, trace_path=rec["trace_path"],
+                key=by_case[rec["case_id"]], claude_bin=claude_bin,
+                model=model)
+        except UsageLimit as e:
+            _stop(e, f"the recall of {label}")
+        record.append_result(results_path, line)
+        print(f"{label}: " + (f"recall error: {line['error']}"
+                              if line["labels"] is None else
+                              "recall labelled"))
 
 
 def judge_and_record(trial_rec, *, results_path, evals_dir, rubric_path,
@@ -471,6 +587,10 @@ def main(argv=None, *, evals_dir=None, repo_root=None, claude_md=None):
                        "snapshots (explicit or silent) not yet labelled")
     d.add_argument("skill", metavar="suite")
     d.add_argument("--judge-model", default="opus")
+    c = sub.add_parser("recall", help="label the key items of stored "
+                       "snapshots not yet labelled")
+    c.add_argument("skill", metavar="suite")
+    c.add_argument("--judge-model", default="opus")
     sub.add_parser("recheck", help="recompute stored reply checks from "
                    "local traces with the current evals/checks.py (no "
                    "model call)").add_argument("skill", metavar="suite")
@@ -489,7 +609,8 @@ def main(argv=None, *, evals_dir=None, repo_root=None, claude_md=None):
                    if mutants_path.is_file() else None)
         print(render_report(load_results(results_path), decisions={
             c["id"]: c["decisions"] for c in cases if "decisions" in c},
-            mutants=mutants))
+            mutants=mutants,
+            keys={c["id"]: c["key"] for c in cases if c.get("key")}))
         return
 
     if args.cmd == "recheck":
@@ -499,6 +620,10 @@ def main(argv=None, *, evals_dir=None, repo_root=None, claude_md=None):
         return
 
     claude_bin = os.environ.get("EVALS_CLAUDE_BIN", "claude")
+    if args.cmd == "recall":
+        return recall_suite(evals_dir=evals_dir, results_path=results_path,
+                            suite=args.skill, claude_bin=claude_bin,
+                            model=args.judge_model)
     if args.cmd == "decisions":
         suite_path = evals_dir / "cases" / args.skill / "suite.json"
         cases = json.loads(suite_path.read_text(encoding="utf-8"))["cases"]

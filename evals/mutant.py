@@ -56,7 +56,8 @@ def resolve(suite_dir, name):
 def install(fixture, repo_root, skill, skill_md, claude_md):
     """Copy the skills and CLAUDE.md into the fixture, hide them from git and
     return the installed skill folder. `skill_md` replaces the SKILL.md of
-    `skill`; None keeps it."""
+    `skill`; None keeps it. When it is named SKILL.md, the other files of its
+    folder (for example worker.md) are copied too."""
     claude_md = Path(claude_md)
     if not claude_md.is_file():
         raise SystemExit(f"--mutant needs the user CLAUDE.md: {claude_md} "
@@ -70,6 +71,10 @@ def install(fixture, repo_root, skill, skill_md, claude_md):
                         ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
     if skill_md is not None:
         shutil.copyfile(skill_md, skills / skill / "SKILL.md")
+        if Path(skill_md).name == "SKILL.md":  # a mutant folder: its other
+            for extra in Path(skill_md).parent.iterdir():  # files come too
+                if extra.is_file() and extra.name != "SKILL.md":
+                    shutil.copyfile(extra, skills / skill / extra.name)
     install_claude_md(fixture, claude_md)
     return skills / skill
 

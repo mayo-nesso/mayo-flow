@@ -1,51 +1,71 @@
 ---
 name: mayo-flow-grill-prep
-description: "Prepare a grill's decision tree in a fresh Opus agent that gets only a feature brief, never the conversation: every open decision ordered by dependency, each with a recommended answer and reason. Called only by mayo-flow-grill; non-interactive."
-version: 2.0.0
+description: "Prepare a grill's decision tree in an Opus fork: every open decision ordered by dependency, each with a recommended answer and reason. Called only by mayo-flow-grill; non-interactive."
+version: 3.0.1
+context: fork
+model: opus
+background: false
 ---
 
 # Prepare a grill
 
-The heavy thinking runs in a **fresh agent** (the Agent tool, general-purpose,
-`model: opus`; never the `fork` type, which inherits the whole conversation).
-The conversation can be long and mostly about other things; the agent must see
-only the feature. So the coordinator writes a brief file and the agent reads
-that file, nothing else from this chat.
+This runs as an Opus fork: it sees only its arguments and the files, not the
+conversation, and it cannot ask the user questions. Its cost does not grow
+with the conversation (see `mayo-flow-delegate`). It does the heavy thinking
+so the interview itself can be quick.
 
-Arguments: the plan or feature description, and the path of the file the
-agent writes (a scratchpad path, outside the repo).
+Arguments: the plan or feature description, and the path of the file to
+write (a scratchpad path, outside the repo).
 
-## 1. Write the brief
+## 1. Research
 
-Write `<scratchpad>/grill-brief-<slug>.md` in English, from the conversation,
-with only what concerns this feature:
+Read what already exists that touches the topic: the code it would change,
+existing specs, `docs/PLAN.md`, `docs/structure.md`. Anything these answer is
+a **settled fact**, not a question.
 
-- the feature in a few sentences and its goal;
-- **decided** items, each verbatim as the user stated it, with the reason if
-  given (the agent must not re-ask these);
-- constraints that came up (scope, out of scope, deadlines, what must not
-  change);
-- paths of the files and docs to read first (code, specs, PLAN decisions);
-- candidate open topics you already see, as hints, not as limits;
-- if the owner's notes live in a memory or notes file, copy their content
-  here (do not rely on the agent reading the memory folder).
+## 2. Build the decision tree
 
-Leave out everything else: earlier tasks, audits, other features, tool
-output, chatter. If a sentence would mean nothing to someone who has not seen
-this chat, rewrite it with the file path or the fact it needs.
+- List every real open decision: a fork where more than one genuine option
+  could be picked and the choice changes what gets built.
+- Group them by dependency level. Level 1 has no prerequisites, level 2
+  depends only on level 1 answers, and so on. Each level is one interview round.
+- For each decision give: the question in one sentence, the realistic
+  options with one-line pros and cons, your recommended answer, and the
+  reason tied to this codebase's real constraints.
+- Look for blind spots too: failure cases, boundary values, concurrency,
+  migrations of existing data, and things the description does not mention.
 
-## 2. Launch the agent
+## Limits
 
-Before the call, say the model line (see `mayo-flow-delegate`):
-`Models: grill prep -> opus (decision design for the feature)`.
-Then call Agent with `subagent_type: general-purpose`, `model: opus`, and a
-prompt that only says: read `<this skill's base directory>/worker.md` and the
-brief at `<brief path>`, follow the worker instructions, and write the result
-to `<prep path>`. The prompt carries no conversation text.
+- At most 16 decisions in total.
+- Merge decisions that one answer settles.
+- Each decision entry has at most 5 lines.
+- The final report (section 4) has at most 6 lines.
 
-## 3. Read the result
+## 3. Write the file
 
-Read the prep file. The agent's report names the number of decisions and the
-three that carry the most risk. If the file contradicts a decided item or
-re-asks one, drop that decision before the interview and say so in one line.
-Do not commit.
+Write it in English to the given path:
+
+```markdown
+# Grill prep: <topic>
+
+## Settled facts
+- <fact> — <where it was found>
+
+## Decision tree
+### Level 1
+1. **<question>**
+   - Options: <A: pros/cons> | <B: pros/cons>
+   - Recommended: <answer> — <reason>
+   - Opens: <follow-up decisions (next level) that depend on the answer, or none>
+### Level 2
+...
+```
+
+Do not decide for the user: the recommendations are proposals. Do not write a
+spec or code.
+
+## 4. Report
+
+Reply with the path written, the number of decisions, and the top three that
+carry the most risk. Do not commit.

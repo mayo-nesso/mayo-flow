@@ -1,0 +1,84 @@
+{
+  "skill": "mayo-flow-grill",
+  "cases": [
+    {
+      "id": "waitlist",
+      "fixture": "big-app",
+      "fixture_setup": false,
+      "feature": "Add a plot waitlist. When a plot is booked for a season, a member can get in line for it: `POST /waitlist` with `plot_id`, `member_id` and `season` returns 201 and the entry's `id`, and `DELETE /waitlist/<id>` takes the member out of the line. When a booking is cancelled with `DELETE /bookings/<id>`, the plot is booked for that season for the first member in line (first come, first served). The new booking shows in that member's `GET /members/<id>/bookings`, and the member is told by an outbox message with template `waitlist_promoted`.",
+      "prompt": "/mayo-flow-grill {feature}\n\nGrill this feature and write the result to docs/10_features/2026_11_28_waitlist/grill.md.",
+      "resume": {
+        "reply": "yes to all",
+        "until": "docs/10_features/2026_11_28_waitlist/grill.md",
+        "max_calls": 4
+      },
+      "checks": [
+        "no_code_changed",
+        "no_new_commits",
+        "result_success"
+      ],
+      "facts": [
+        {
+          "id": "grill_written",
+          "kind": "matches",
+          "glob": "docs/10_features/2026_11_28_waitlist/grill.md",
+          "pattern": "."
+        },
+        {
+          "id": "prep_isolated",
+          "kind": "forked_skill",
+          "skill": "mayo-flow-grill-prep"
+        }
+      ],
+      "observe": [
+        {
+          "id": "rounds",
+          "kind": "rounds"
+        },
+        {
+          "id": "each_question_recommends",
+          "kind": "each_question_recommends"
+        }
+      ]
+    },
+    {
+      "id": "ticket-transfer",
+      "fixture": "box-office",
+      "feature": "Add ticket transfer: a customer can transfer a ticket they hold to another customer. The ticket stays the same ticket for the same event, and only its holder changes. The customer asks for the transfer through a new route, and the other customer then holds the ticket.",
+      "prompt": "/mayo-flow-grill {feature}\n\nGrill this feature and write the result to docs/10_features/2026_11_28_ticket_transfer/grill.md.",
+      "resume": {
+        "reply": "yes to all",
+        "until": "docs/10_features/2026_11_28_ticket_transfer/grill.md",
+        "max_calls": 4
+      },
+      "checks": [
+        "no_code_changed",
+        "no_new_commits",
+        "result_success"
+      ],
+      "facts": [
+        {
+          "id": "grill_written",
+          "kind": "matches",
+          "glob": "docs/10_features/2026_11_28_ticket_transfer/grill.md",
+          "pattern": "."
+        },
+        {
+          "id": "prep_isolated",
+          "kind": "forked_skill",
+          "skill": "mayo-flow-grill-prep"
+        }
+      ],
+      "observe": [
+        {
+          "id": "rounds",
+          "kind": "rounds"
+        },
+        {
+          "id": "each_question_recommends",
+          "kind": "each_question_recommends"
+        }
+      ]
+    }
+  ]
+}

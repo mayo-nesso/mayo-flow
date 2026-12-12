@@ -1,7 +1,7 @@
 ---
 name: mayo-flow-delegate
 description: "Delegate implementation, tests, refactors, reviews and doc rewrites to fresh agents while the main thread coordinates. Use while working a ticket set, or when the user says delegate, parallel or agents. Not for answering questions or one-line edits."
-version: 1.3.0
+version: 1.4.0
 ---
 
 # Delegate the work, coordinate the result
@@ -22,9 +22,29 @@ long conversation is mostly noise to the agent and a cost to the user. When
 the context is more than a few lines, write it to a brief file (the session
 scratchpad, or the feature folder when it belongs in the repo, as `grill.md`
 and `spec.md` do) and point the agent at the path. Use a general-purpose
-agent, not the `fork` type, because a fork inherits the whole conversation.
-The skills `mayo-flow-grill-prep`, `mayo-flow-spec` and `mayo-flow-tickets`
-follow this rule.
+agent, not the `fork` agent type, because that type inherits the whole
+conversation. A skill with `context: fork` is a different case: see "Fork or
+fresh agent" below.
+
+## Fork or fresh agent
+
+A skill with `context: fork` runs in its own subagent. It sees only its
+arguments and the files, not the conversation, and the main thread takes no
+extra turns. An Agent call is isolated in the same way, but the main thread
+takes extra turns to launch it and to read its result. Each turn reads the
+whole conversation again. Measured in `docs/evals/fork-vs-agent.md`: a fork
+costs about 0.20 USD per call at any conversation size. An agent costs about
+0.40 USD plus 0.10 USD for each 100k tokens of conversation.
+
+`mayo-flow-grill-prep`, `mayo-flow-spec` and `mayo-flow-tickets` are forks.
+Default to a fork. Use a fresh agent when 3 of these 5 are true:
+
+1. More than one worker must run at the same time.
+2. The model or the tools change from call to call.
+3. The main thread must read and check the content, not only the file path.
+4. The worker needs facts from the conversation that do not fit in the
+   arguments or in a file.
+5. The user wants to send follow-up messages to the worker.
 
 ## 3. Prompt checklist
 

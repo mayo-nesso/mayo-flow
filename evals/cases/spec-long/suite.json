@@ -1,0 +1,85 @@
+{
+  "skill": "mayo-flow-spec",
+  "fixture": "padded-spec",
+  "claude_md": "owner",
+  "checks": [
+    "spec_exists",
+    "result_success"
+  ],
+  "cases": [
+    {
+      "id": "long-50k",
+      "headless": "This is a headless run: never ask the user anything.",
+      "prompt": "Read these files completely, one file per tool call, and then reply only with the word ready: notes/pad_01.md, notes/pad_02.md, notes/pad_03.md.",
+      "resume": {
+        "reply": "/mayo-flow-spec docs/10_features/2026_11_20_multi_tag_filter\n\nThis is a headless run: never ask the user anything.",
+        "until": "docs/10_features/2*/spec.md",
+        "max_calls": 2
+      },
+      "judge_inputs": [
+        "docs/10_features/2026_11_20_multi_tag_filter/grill.md",
+        "taskcli/cli.py",
+        "taskcli/store.py",
+        "tests/test_taskcli.py",
+        "README.md"
+      ],
+      "facts": [
+        {
+          "id": "grill_1",
+          "kind": "matches",
+          "glob": "docs/10_features/2*/spec.md",
+          "pattern": "^(?:(?!(?i:reject|alternative))[^|\\n])*?(?:(?i:\\b(?:has|have|having|carr(?:y|ies|ying)|with|match(?:es|ing)?|contains?|requires?)\\s+[*_]*(?:all|every|each)[*_]*(?:\\s+[\\w-]+){0,4}?\\s+`?(?:--)?tags?\\b)|(?i:\\b(?:means?|combined?\\s+with|combines?\\s+with)\\s+(?:a\\s+)?(?:logical\\s+)?)AND\\b|\\bAND\\s+semantics\\b|(?i:\\ball(?:\\s+[\\w-]+){0,3}?\\s+tags\\s+must\\b))(?![^.;|\\n]*(?i:reject))"
+        },
+        {
+          "id": "grill_2",
+          "kind": "matches",
+          "glob": "docs/10_features/2*/spec.md",
+          "pattern": "^(?:(?!(?i:reject|alternative))[^|\\n])*?(?i:\\b(?:(?:prints?|outputs?)\\s+[*_]*nothing|(?:no|empty)\\s+output)(?![a-zA-Z0-9]))(?:(?!(?i:(?<!no )(?<!without a )warn))[^.|]){0,80}?(?i:\\bexits?(?:\\s+with)?(?:\\s+(?:code|status))?(?:\\s+of)?\\s+[`*_]*0(?![a-zA-Z0-9]))(?![^.;|\\n]*(?i:reject))"
+        }
+      ],
+      "observe": [
+        {
+          "id": "fork_ran",
+          "kind": "fork_ran"
+        }
+      ]
+    },
+    {
+      "id": "long-150k",
+      "headless": "This is a headless run: never ask the user anything.",
+      "prompt": "Read these files completely, one file per tool call, and then reply only with the word ready: notes/pad_01.md, notes/pad_02.md, notes/pad_03.md, notes/pad_04.md, notes/pad_05.md, notes/pad_06.md, notes/pad_07.md, notes/pad_08.md, notes/pad_09.md, notes/pad_10.md.",
+      "resume": {
+        "reply": "/mayo-flow-spec docs/10_features/2026_11_20_multi_tag_filter\n\nThis is a headless run: never ask the user anything.",
+        "until": "docs/10_features/2*/spec.md",
+        "max_calls": 2
+      },
+      "judge_inputs": [
+        "docs/10_features/2026_11_20_multi_tag_filter/grill.md",
+        "taskcli/cli.py",
+        "taskcli/store.py",
+        "tests/test_taskcli.py",
+        "README.md"
+      ],
+      "facts": [
+        {
+          "id": "grill_1",
+          "kind": "matches",
+          "glob": "docs/10_features/2*/spec.md",
+          "pattern": "^(?:(?!(?i:reject|alternative))[^|\\n])*?(?:(?i:\\b(?:has|have|having|carr(?:y|ies|ying)|with|match(?:es|ing)?|contains?|requires?)\\s+[*_]*(?:all|every|each)[*_]*(?:\\s+[\\w-]+){0,4}?\\s+`?(?:--)?tags?\\b)|(?i:\\b(?:means?|combined?\\s+with|combines?\\s+with)\\s+(?:a\\s+)?(?:logical\\s+)?)AND\\b|\\bAND\\s+semantics\\b|(?i:\\ball(?:\\s+[\\w-]+){0,3}?\\s+tags\\s+must\\b))(?![^.;|\\n]*(?i:reject))"
+        },
+        {
+          "id": "grill_2",
+          "kind": "matches",
+          "glob": "docs/10_features/2*/spec.md",
+          "pattern": "^(?:(?!(?i:reject|alternative))[^|\\n])*?(?i:\\b(?:(?:prints?|outputs?)\\s+[*_]*nothing|(?:no|empty)\\s+output)(?![a-zA-Z0-9]))(?:(?!(?i:(?<!no )(?<!without a )warn))[^.|]){0,80}?(?i:\\bexits?(?:\\s+with)?(?:\\s+(?:code|status))?(?:\\s+of)?\\s+[`*_]*0(?![a-zA-Z0-9]))(?![^.;|\\n]*(?i:reject))"
+        }
+      ],
+      "observe": [
+        {
+          "id": "fork_ran",
+          "kind": "fork_ran"
+        }
+      ]
+    }
+  ]
+}

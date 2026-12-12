@@ -283,3 +283,90 @@ def unlabelled(records, decisions_by_case, judge_model):
             and open_decisions(decisions_by_case.get(r["case_id"], []))
             and (r["trace_path"], decisions_hash(
                 decisions_by_case[r["case_id"]])) not in done]
+
+
+RECALL_LABELS = {"trap": ("named", "missed"),
+                 "settled": ("stated", "asked", "absent"),
+                 "decoy": ("flagged", "not_flagged")}
+RECALL_MEANING = {
+    "trap": "a risk the work should name",
+    "settled": "a fact the work should state, not ask about",
+    "decoy": "something that looks risky but is fine"}
+
+
+def key_hash(key):
+    """Hash of the key items (id, kind and text), so labels of a changed key
+    are not mistaken for current ones."""
+    items = [[k["id"], k["kind"], k["text"]] for k in key]
+    return hashlib.sha256(json.dumps(items).encode()).hexdigest()
+
+
+def build_recall_prompt(key, snap):
+    lines = [
+        "Below are key items for the task. Label each one by what the work "
+        "shows: the final reply, a document it wrote or a commit subject. "
+        "Judge only what you can see.",
+        'Reply with only a JSON object mapping each item id to '
+        '{"label": "<one valid label>", "reason": "<one line>"}.',
+        "", "# Items"]
+    for k in key:
+        lines.append(f"- {k['id']} ({RECALL_MEANING[k['kind']]}): {k['text']}"
+                     f" Valid labels: {', '.join(RECALL_LABELS[k['kind']])}.")
+    return "\n".join(lines + ["", *_work_lines(snap)]) + "\n"
+
+
+def parse_recall(text, key):
+    """item id -> {"label": str, "reason": str} for every key item;
+    ValueError for a missing item or a label not valid for its kind."""
+    obj = _json_object(text)
+    labels = {}
+    for k in key:
+        v = obj.get(k["id"])
+        label = v.get("label") if isinstance(v, dict) else None
+        if label not in RECALL_LABELS[k["kind"]]:
+            raise ValueError(f"bad or missing label for {k['id']!r}: "
+                             f"{text[:300]!r}")
+        labels[k["id"]] = {"label": label, "reason": str(v.get("reason", ""))}
+    return labels
+
+
+def judge_recall(*, evals_dir, trace_path, key, claude_bin, model,
+                 timeout=JUDGE_TIMEOUT):
+    """Label the key items of the trial whose repo-relative trace is
+    `trace_path`; return the "recall" record (errors are recorded, not
+    raised)."""
+    labels, cost, error = None, None, None
+    try:
+        snap_file = snapshot.snapshot_path(Path(evals_dir).parent / trace_path)
+        if not snap_file.is_file():
+            raise FileNotFoundError(f"no snapshot at {snap_file}")
+        snap = json.loads(snap_file.read_text(encoding="utf-8"))
+        reply, cost = _call(claude_bin, model,
+                            build_recall_prompt(key, snap), timeout)
+        labels = parse_recall(reply, key)
+    except UsageLimit:
+        raise
+    except Exception as e:  # noqa: BLE001
+        error = f"recall judge failed: {e!r}"
+    return {
+        "ts": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "kind": "recall",
+        "trace_path": trace_path,
+        "labels": labels,
+        "judge_model": model,
+        "key_hash": key_hash(key),
+        "cost_usd": cost,
+        "error": error,
+    }
+
+
+def unrecalled(records, key_by_case, judge_model):
+    """Trial records whose case has a key and that have no error-free recall
+    line of this model for the current key."""
+    done = {(r["trace_path"], r["key_hash"]) for r in records
+            if r.get("kind") == "recall" and r["judge_model"] == judge_model
+            and r["error"] is None}
+    return [r for r in records
+            if "kind" not in r and key_by_case.get(r["case_id"])
+            and (r["trace_path"], key_hash(key_by_case[r["case_id"]]))
+            not in done]

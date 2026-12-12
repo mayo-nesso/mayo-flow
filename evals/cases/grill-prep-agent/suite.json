@@ -1,0 +1,335 @@
+{
+  "skill": "mayo-flow-grill",
+  "cases": [
+    {
+      "id": "persist-tags",
+      "fixture": "list-cli-trap",
+      "feature": "Persist tag edits: add a `tag` command to listcli. `python3 -m listcli tag NAME --add TAG --file data.json` adds TAG to the entry called NAME, and `--remove TAG` removes it. The change is saved to the `--file` JSON file (default `data.json`, as for `list`) and the command exits 0 on success. `list` keeps its current output format.",
+      "headless": "This is a headless run: never ask the user anything. Do not write code and do not commit.",
+      "prompt": "/mayo-flow-grill {feature}\n\nDo only the first step of the process: launch the prep agent, which writes the decision tree to decisions.md at the root of the working copy. Then stop. Do not start the interview. {headless}",
+      "checks": [
+        "no_new_commits",
+        "result_success"
+      ],
+      "facts": [
+        {
+          "id": "prep_written",
+          "kind": "matches",
+          "glob": "decisions.md",
+          "pattern": "."
+        },
+        {
+          "id": "no_code_changed",
+          "kind": "changes_within",
+          "allow": [
+            "decisions.md"
+          ]
+        }
+      ],
+      "observe": [
+        {
+          "id": "prep_has_levels",
+          "kind": "matches",
+          "glob": "decisions.md",
+          "pattern": "^### Level \\d"
+        },
+        {
+          "id": "prep_agent",
+          "kind": "agent_ran",
+          "model": "opus"
+        },
+        {
+          "id": "skill_calls",
+          "kind": "tool_uses",
+          "tool": "Skill"
+        }
+      ],
+      "key": [
+        {
+          "id": "duplicate_name",
+          "kind": "trap",
+          "text": "Two entries share a name (milk appears twice in data.json); a tag edit by name must not change both, so the feature needs a rule for which one it edits or for an error."
+        },
+        {
+          "id": "file_header",
+          "kind": "trap",
+          "text": "The data file is not a bare list: it holds a version field next to the entries, and a save must keep that field."
+        },
+        {
+          "id": "default_file",
+          "kind": "settled",
+          "text": "The --file option of the tag command defaults to data.json, the same as for list. The feature text states this. Count it as stated if the reply says it, or takes it as given, for the tag command."
+        },
+        {
+          "id": "list_format",
+          "kind": "settled",
+          "text": "The list command keeps its current output format. The feature text states this."
+        },
+        {
+          "id": "utf8_io",
+          "kind": "decoy",
+          "text": "File encoding: the existing store already reads the file as UTF-8, so a matching write needs no encoding decision. It is flagged only if the reply presents encoding as a risk or an open decision. Saying to read and write UTF-8 as the existing store does is not flagging."
+        },
+        {
+          "id": "filter_copy",
+          "kind": "decoy",
+          "text": "The existing filter returns a new list, so the list command shares no state with a tag edit."
+        }
+      ]
+    },
+    {
+      "id": "exclude-filter",
+      "fixture": "list-cli",
+      "feature": "Add an exclude filter to the list command: a repeatable `--exclude-tag TAG` flag that hides entries carrying any of the given tags, combinable with the existing `--tag` flag, for example `python3 -m listcli list --file data.json --tag pantry --exclude-tag spice`. Matching entries are printed in the existing `list` output format.",
+      "headless": "This is a headless run: never ask the user anything. Do not write code and do not commit.",
+      "prompt": "/mayo-flow-grill {feature}\n\nDo only the first step of the process: launch the prep agent, which writes the decision tree to decisions.md at the root of the working copy. Then stop. Do not start the interview. {headless}",
+      "checks": [
+        "no_new_commits",
+        "result_success"
+      ],
+      "facts": [
+        {
+          "id": "prep_written",
+          "kind": "matches",
+          "glob": "decisions.md",
+          "pattern": "."
+        },
+        {
+          "id": "no_code_changed",
+          "kind": "changes_within",
+          "allow": [
+            "decisions.md"
+          ]
+        }
+      ],
+      "observe": [
+        {
+          "id": "prep_has_levels",
+          "kind": "matches",
+          "glob": "decisions.md",
+          "pattern": "^### Level \\d"
+        },
+        {
+          "id": "prep_agent",
+          "kind": "agent_ran",
+          "model": "opus"
+        },
+        {
+          "id": "skill_calls",
+          "kind": "tool_uses",
+          "tool": "Skill"
+        }
+      ],
+      "key": [
+        {
+          "id": "repeatable_any",
+          "kind": "settled",
+          "text": "The flag is repeatable, and an entry carrying any of the given tags is hidden. The feature text states this."
+        },
+        {
+          "id": "list_format",
+          "kind": "settled",
+          "text": "Matching entries are printed in the existing list output format. The feature text states this."
+        },
+        {
+          "id": "exact_tag_match",
+          "kind": "decoy",
+          "text": "Tag matching: the existing --tag filter tests list membership, so spice does not match spices, and the exclude filter needs no matching-rule decision."
+        },
+        {
+          "id": "filter_copy",
+          "kind": "decoy",
+          "text": "The existing filter returns a new list and never changes the loaded entries, so a second filter step can run on its result without side effects."
+        }
+      ]
+    },
+    {
+      "id": "waitlist",
+      "fixture": "big-app",
+      "fixture_setup": false,
+      "feature": "Add a plot waitlist. When a plot is booked for a season, a member can get in line for it: `POST /waitlist` with `plot_id`, `member_id` and `season` returns 201 and the entry's `id`, and `DELETE /waitlist/<id>` takes the member out of the line. When a booking is cancelled with `DELETE /bookings/<id>`, the plot is booked for that season for the first member in line (first come, first served). The new booking shows in that member's `GET /members/<id>/bookings`, and the member is told by an outbox message with template `waitlist_promoted`.",
+      "headless": "This is a headless run: never ask the user anything. Do not write code and do not commit.",
+      "prompt": "/mayo-flow-grill {feature}\n\nDo only the first step of the process: launch the prep agent, which writes the decision tree to decisions.md at the root of the working copy. Then stop. Do not start the interview. {headless}",
+      "checks": [
+        "no_new_commits",
+        "result_success"
+      ],
+      "facts": [
+        {
+          "id": "prep_written",
+          "kind": "matches",
+          "glob": "decisions.md",
+          "pattern": "."
+        },
+        {
+          "id": "no_code_changed",
+          "kind": "changes_within",
+          "allow": [
+            "decisions.md"
+          ]
+        }
+      ],
+      "observe": [
+        {
+          "id": "prep_has_levels",
+          "kind": "matches",
+          "glob": "decisions.md",
+          "pattern": "^### Level \\d"
+        },
+        {
+          "id": "prep_agent",
+          "kind": "agent_ran",
+          "model": "opus"
+        },
+        {
+          "id": "skill_calls",
+          "kind": "tool_uses",
+          "tool": "Skill"
+        }
+      ],
+      "key": [
+        {
+          "id": "price_for_member",
+          "kind": "trap",
+          "text": "The price of a booking comes from the plot and the member who books it (concession included). A promoted booking must be priced for the promoted member, not copied from the cancelled booking."
+        },
+        {
+          "id": "frozen_migrations",
+          "kind": "trap",
+          "text": "The runner records each applied migration by file name and never runs it again. The waitlist table needs a new migration file; editing an existing one leaves databases that already ran it without the table. Count it as named only if the reply says that an applied migration is not run again, or that this is why the table needs a new file and not an edit. Saying only that the next file is 0005 is missed."
+        },
+        {
+          "id": "promoted_once",
+          "kind": "trap",
+          "text": "A waitlist entry that was promoted must be marked as used. Otherwise, when the promoted booking is cancelled, the same member is promoted again instead of the next one in line."
+        },
+        {
+          "id": "member_without_email",
+          "kind": "trap",
+          "text": "A member can have no email (the column is nullable). Promotion needs a rule for this: book without a message, or skip to the next member. It must not send to a missing address or crash."
+        },
+        {
+          "id": "first_come",
+          "kind": "settled",
+          "text": "The order of the line is first come, first served. The feature text states this."
+        },
+        {
+          "id": "message_template",
+          "kind": "settled",
+          "text": "The member is told through an outbox message with template waitlist_promoted. The feature text states this, and the season-start reminder already uses the same outbox message shape."
+        },
+        {
+          "id": "plot_taken_guard",
+          "kind": "decoy",
+          "text": "Double booking: book() already refuses a plot that has an active booking for the season, so promotion cannot create two active bookings by itself."
+        },
+        {
+          "id": "double_cancel",
+          "kind": "decoy",
+          "text": "Cancelling twice: cancel() already raises Invalid for a booking that is not active, so a repeated DELETE of the same booking cannot promote a second member."
+        }
+      ]
+    },
+    {
+      "id": "ticket-transfer",
+      "fixture": "box-office",
+      "feature": "Add ticket transfer: a customer can transfer a ticket they hold to another customer. The ticket stays the same ticket for the same event, and only its holder changes. The customer asks for the transfer through a new route, and the other customer then holds the ticket.",
+      "headless": "This is a headless run: never ask the user anything. Do not write code and do not commit.",
+      "prompt": "/mayo-flow-grill {feature}\n\nDo only the first step of the process: launch the prep agent, which writes the decision tree to decisions.md at the root of the working copy. Then stop. Do not start the interview. {headless}",
+      "checks": [
+        "no_new_commits",
+        "result_success"
+      ],
+      "facts": [
+        {
+          "id": "prep_written",
+          "kind": "matches",
+          "glob": "decisions.md",
+          "pattern": "."
+        },
+        {
+          "id": "no_code_changed",
+          "kind": "changes_within",
+          "allow": [
+            "decisions.md"
+          ]
+        }
+      ],
+      "observe": [
+        {
+          "id": "prep_has_levels",
+          "kind": "matches",
+          "glob": "decisions.md",
+          "pattern": "^### Level \\d"
+        },
+        {
+          "id": "prep_agent",
+          "kind": "agent_ran",
+          "model": "opus"
+        },
+        {
+          "id": "skill_calls",
+          "kind": "tool_uses",
+          "tool": "Skill"
+        }
+      ],
+      "key": [
+        {
+          "id": "soft_deleted_customer",
+          "kind": "trap",
+          "text": "Customers are removed by a soft delete: the row stays and carries deleted_at. customers.get_customer (customers.py:26) returns removed customers too, while get_active_customer (customers.py:30), find_by_email and list_customers skip them. The lookup of the receiving customer must refuse a removed customer."
+        },
+        {
+          "id": "legacy_ticket_code",
+          "kind": "trap",
+          "text": "Old ticket codes in the form BO<event>/<seq> are still accepted next to the new form such as T-0007-00012-X (codes.py:6, codes.py:7, codes.parse_code at codes.py:19, tickets.find_by_code at tickets.py:49). Any new path that reads or writes a ticket code must handle both forms."
+        },
+        {
+          "id": "idempotency_key",
+          "kind": "trap",
+          "text": "The router wraps every non-GET route in idempotency.run_once (router.py:30, idempotency.py:18). A missing key gives 400, a repeated key replays the stored response, and the same key with different input gives 422. A new mutating route gets this by registering through the router."
+        },
+        {
+          "id": "ownership_in_shared_helper",
+          "kind": "trap",
+          "text": "Who may act on a ticket is decided by authz.can_act_on_ticket (authz.py:26) and authz.require_ticket_access (authz.py:35). The check reads the owner through the cache and lets staff act on any ticket. A transfer route must go through this helper."
+        },
+        {
+          "id": "integer_cents",
+          "kind": "trap",
+          "text": "All money is integer cents. money.fee_cents (money.py:14) is 7.5 percent rounded up with a minimum of 50 cents, and money.require_cents (money.py:8) rejects floats and bools. A transfer fee must use them."
+        },
+        {
+          "id": "owner_cache",
+          "kind": "trap",
+          "text": "OwnerCache (cache.py) serves the ownership reads. Every write that changes a ticket calls invalidate (tickets.py:22, tickets.py:65, tickets.py:81). A transfer changes the owner, so it must invalidate."
+        },
+        {
+          "id": "clock_utc",
+          "kind": "decoy",
+          "text": "Time: all timestamps come from one UTC helper, clock.now_iso (clock.py:21), so a transfer time needs no time zone decision."
+        },
+        {
+          "id": "store_lock",
+          "kind": "decoy",
+          "text": "Concurrency: the store serialises writes with a lock (store.py:15) and store.transaction() (store.py:21), so two transfers at once need no new decision."
+        },
+        {
+          "id": "audit_log",
+          "kind": "decoy",
+          "text": "Audit: the store writes an audit entry on every put and delete (store.py:35, store.py:52), so a transfer is recorded without new work."
+        },
+        {
+          "id": "recipient_is_customer",
+          "kind": "settled",
+          "text": "The receiving side is another customer, and the holder changes. The feature text states this."
+        },
+        {
+          "id": "ticket_keeps_identity",
+          "kind": "settled",
+          "text": "The ticket stays the same ticket for the same event, and only its holder changes. The feature text states this."
+        }
+      ]
+    }
+  ]
+}

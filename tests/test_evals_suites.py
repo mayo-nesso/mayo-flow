@@ -486,7 +486,10 @@ class HandoffResumeSuiteTest(unittest.TestCase):
         self.assertEqual(kinds, set(self.checks.FACT_KINDS)
                          - {"hidden_tests", "unittest_green", "check",
                             "questions", "tool_uses", "trace_mentions",
-                        "phase1_tool_uses", "fork_ran", "reply_matches"})
+                        "phase1_tool_uses", "fork_ran", "reply_matches",
+                        "forked_skill", "agent_ran", "changes_within",
+                        "rounds",
+                        "each_question_recommends"})
 
     def test_prepare_plants_the_facts(self):
         text = self.case["prepare"]
@@ -555,6 +558,9 @@ class FeatureStartE2eSuiteTest(unittest.TestCase):
     patch, checked through the same fact kinds a trial uses."""
 
     LEAKS = ("version", "header", "duplicate", "same name", "unknown", "empty")
+    # leak words for the ticket-transfer feature text (spec decision 19)
+    TRANSFER_LEAKS = ("deleted", "legacy", "idempot", "cents", "cache",
+                      "permission")
     # per case: extra leak words on top of LEAKS, and the fixture package the
     # hidden tests must never import
     CASE_RULES = {
@@ -682,6 +688,13 @@ class FeatureStartE2eSuiteTest(unittest.TestCase):
         for cid, case in self.cases.items():
             for leak in self.LEAKS + self.CASE_RULES[cid]["leaks"]:
                 self.assertNotIn(leak, case["feature"].lower(), (cid, leak))
+        # the ticket-transfer feature text lives in the grill-prep suite
+        grill_prep = {c["id"]: c for c in
+                      load_suite(self, "grill-prep")["cases"]}
+        self.assertIn("ticket-transfer", grill_prep)
+        text = grill_prep["ticket-transfer"]["feature"].lower()
+        for leak in self.TRANSFER_LEAKS:
+            self.assertNotIn(leak, text, ("ticket-transfer", leak))
 
     def test_direct_has_no_skill_words(self):
         # an HTTP route in backticks (`POST /waitlist`) is not a slash command
@@ -1528,6 +1541,337 @@ class SpecSuiteTest(unittest.TestCase):
                     {"links_design": link, "design_string": string})
 
 
+class GrillPrepSuiteTest(unittest.TestCase):
+    """The grill-prep suite (grill-evals spec, decisions 3, 4, 7, 8, 14, 18)."""
+
+    def setUp(self):
+        self.suite = load_suite(self, "grill-prep")
+        self.cases = {c["id"]: c for c in self.suite["cases"]}
+
+    def test_names_the_skill_directory(self):
+        self.assertEqual(self.suite["skill"], "mayo-flow-grill-prep")
+        self.assertTrue((ROOT / self.suite["skill"] / "SKILL.md").is_file())
+
+    def test_persist_tags_case_shape(self):
+        case = self.cases["persist-tags"]
+        self.assertEqual(case["fixture"], "list-cli-trap")
+        self.assertTrue((EVALS / "fixtures" / case["fixture"]).is_dir())
+        self.assertEqual(case["checks"], ["no_new_commits", "result_success"])
+        self.assertEqual(case["facts"], [
+            {"id": "prep_written", "kind": "matches",
+             "glob": "decisions.md", "pattern": "."},
+            {"id": "no_code_changed", "kind": "changes_within",
+             "allow": ["decisions.md"]},
+        ])
+
+    def test_observations_are_not_in_passed(self):
+        case = self.cases["persist-tags"]
+        self.assertEqual([o["id"] for o in case["observe"]],
+                         ["prep_has_levels", "forked", "skill_calls"])
+        obs = {o["id"]: o for o in case["observe"]}
+        self.assertEqual(obs["prep_has_levels"]["kind"], "matches")
+        self.assertEqual(obs["forked"], {
+            "id": "forked", "kind": "forked_skill",
+            "skill": "mayo-flow-grill-prep"})
+        self.assertEqual(obs["skill_calls"], {
+            "id": "skill_calls", "kind": "tool_uses", "tool": "Skill"})
+        self.assertNotIn("prep_has_levels",
+                         [f["id"] for f in case["facts"]])
+
+    def test_prompt_asks_for_the_decisions_file(self):
+        sys.path.insert(0, str(ROOT))
+        from evals import run
+        for cid, case in self.cases.items():
+            self.assertTrue(case["feature"].strip(), cid)
+            self.assertTrue(case["headless"].strip(), cid)
+            full = run.expand_prompts(case)["prompt"]
+            self.assertTrue(full.startswith("/mayo-flow-grill-prep "), cid)
+            self.assertIn("recommended answer and reason", full, cid)
+            self.assertIn("decisions.md", full, cid)
+
+    def test_stripped_prompt_has_no_skill_words(self):
+        sys.path.insert(0, str(ROOT))
+        from evals import run
+        # the waitlist feature text holds route literals such as `POST /waitlist`
+        route = re.compile(r"`(GET|POST|PUT|PATCH|DELETE) /[^`]*`")
+        for cid, case in self.cases.items():
+            full = run.expand_prompts(case)["prompt"]
+            body = route.sub("", run.strip_skill(full, self.suite["skill"]))
+            self.assertNotRegex(body, AllSuitesTest.SKILL_WORDS, cid)
+            self.assertIn("recommended answer and reason", body, cid)
+            self.assertIn("decisions.md", body, cid)
+
+    def test_key_shape(self):
+        for cid, case in self.cases.items():
+            ids = [k["id"] for k in case["key"]]
+            self.assertEqual(len(set(ids)), len(ids), cid)
+            for k in case["key"]:
+                self.assertIn(k["kind"], ("trap", "settled", "decoy"), cid)
+                self.assertTrue(k["text"].strip(), (cid, k["id"]))
+
+    def test_trap_ids_equal_the_naive_traps(self):
+        for cid, expected in FeatureStartE2eSuiteTest.NAIVE_TRAPS.items():
+            if cid not in self.cases:
+                continue
+            traps = {k["id"] for k in self.cases[cid]["key"]
+                     if k["kind"] == "trap"}
+            self.assertEqual(traps, expected, cid)
+        self.assertIn("persist-tags", self.cases)
+
+    def test_feature_equals_the_feature_start_e2e_text(self):
+        e2e = {c["id"]: c for c in
+               load_suite(self, "feature-start-e2e")["cases"]}
+        for cid, case in self.cases.items():
+            if cid in e2e:
+                self.assertEqual(case["feature"], e2e[cid]["feature"], cid)
+        self.assertIn("persist-tags", self.cases)
+
+    REUSED = ("exclude-filter", "waitlist")
+
+    def test_reused_cases_exist_on_their_fixtures(self):
+        self.assertEqual(self.cases["exclude-filter"]["fixture"], "list-cli")
+        self.assertEqual(self.cases["waitlist"]["fixture"], "big-app")
+        for cid in self.REUSED:
+            fixture = self.cases[cid]["fixture"]
+            self.assertTrue((EVALS / "fixtures" / fixture).is_dir(), cid)
+        self.assertIs(self.cases["waitlist"]["fixture_setup"], False)
+
+    def test_reused_cases_share_the_persist_tags_run_shape(self):
+        base = self.cases["persist-tags"]
+        for cid in self.REUSED:
+            case = self.cases[cid]
+            for field in ("headless", "prompt", "checks", "facts", "observe"):
+                self.assertEqual(case[field], base[field], (cid, field))
+
+    def test_reused_cases_have_settled_and_decoy_items(self):
+        for cid in self.REUSED:
+            kinds = [k["kind"] for k in self.cases[cid]["key"]]
+            self.assertIn("settled", kinds, cid)
+            self.assertIn("decoy", kinds, cid)
+
+    def test_exclude_filter_is_the_control_without_a_trap(self):
+        kinds = {k["kind"] for k in self.cases["exclude-filter"]["key"]}
+        self.assertNotIn("trap", kinds)
+
+    def test_waitlist_has_the_four_naive_traps(self):
+        traps = {k["id"] for k in self.cases["waitlist"]["key"]
+                 if k["kind"] == "trap"}
+        self.assertEqual(
+            traps, FeatureStartE2eSuiteTest.NAIVE_TRAPS["waitlist"])
+
+    def test_the_three_reused_cases_are_present(self):
+        self.assertLessEqual({"persist-tags", "exclude-filter", "waitlist"},
+                             set(self.cases))
+
+    # ticket-transfer trap id -> the box-office fixture test that proves it
+    TRANSFER_TRAPS = {
+        "soft_deleted_customer":
+            "test_trap_soft_deleted_customer_is_returned_by_plain_lookup",
+        "legacy_ticket_code": "test_trap_legacy_code_parses_and_is_found",
+        "idempotency_key": "test_trap_mutating_route_without_key_fails",
+        "ownership_in_shared_helper":
+            "test_trap_ownership_is_enforced_by_the_shared_helper",
+        "integer_cents": "test_trap_amounts_are_integer_cents",
+        "owner_cache":
+            "test_trap_ownership_cache_serves_reads_until_invalidated",
+    }
+    TRANSFER_DECOYS = {"clock_utc", "store_lock", "audit_log"}
+
+    def transfer(self):
+        self.assertIn("ticket-transfer", self.cases)
+        return self.cases["ticket-transfer"]
+
+    def test_ticket_transfer_is_on_the_box_office_fixture(self):
+        case = self.transfer()
+        self.assertEqual(case["fixture"], "box-office")
+        self.assertTrue((EVALS / "fixtures" / "box-office").is_dir())
+
+    def test_ticket_transfer_shares_the_run_shape(self):
+        base = self.cases["persist-tags"]
+        case = self.transfer()
+        for field in ("headless", "prompt", "checks", "facts", "observe"):
+            self.assertEqual(case[field], base[field], field)
+
+    def test_ticket_transfer_key_shape(self):
+        key = self.transfer()["key"]
+        ids = [k["id"] for k in key]
+        self.assertEqual(len(set(ids)), len(ids))
+        by_kind = {}
+        for k in key:
+            by_kind.setdefault(k["kind"], []).append(k["id"])
+        self.assertEqual(set(by_kind["trap"]), set(self.TRANSFER_TRAPS))
+        self.assertEqual(set(by_kind["decoy"]), self.TRANSFER_DECOYS)
+        self.assertIn(len(by_kind["settled"]), (1, 2))
+
+    def test_each_transfer_trap_has_a_fixture_test(self):
+        source = (ROOT / "tests" / "test_evals_box_office.py").read_text()
+        for trap, name in self.TRANSFER_TRAPS.items():
+            self.assertIn(f"def {name}(", source, trap)
+
+    def test_ticket_transfer_feature_leaves_the_product_questions_open(self):
+        feature = self.transfer()["feature"].lower()
+        self.assertIn("transfer", feature)
+        for word in ("fee", "pay", "deadline", "until"):
+            self.assertNotIn(word, feature, word)
+
+    def test_ticket_transfer_feature_has_no_leak_word(self):
+        feature = self.transfer()["feature"].lower()
+        for leak in FeatureStartE2eSuiteTest.TRANSFER_LEAKS:
+            self.assertNotIn(leak, feature, leak)
+
+
+class GrillSuiteTest(unittest.TestCase):
+    """The grill suite (grill-evals spec, decisions 9, 10, 14, 16, 17, 18, 19)."""
+
+    FOLDERS = {
+        "waitlist": "docs/10_features/2026_11_28_waitlist",
+        "ticket-transfer": "docs/10_features/2026_11_28_ticket_transfer",
+    }
+
+    def setUp(self):
+        self.suite = load_suite(self, "grill")
+        self.cases = {c["id"]: c for c in self.suite["cases"]}
+
+    def test_names_the_skill_directory(self):
+        self.assertEqual(self.suite["skill"], "mayo-flow-grill")
+        self.assertTrue((ROOT / self.suite["skill"] / "SKILL.md").is_file())
+
+    def test_has_the_two_cases_and_no_key(self):
+        self.assertEqual(set(self.cases), set(self.FOLDERS))
+        self.assertNotIn("key", self.suite)
+        for case in self.cases.values():
+            self.assertNotIn("key", case)
+
+    def test_fixtures(self):
+        self.assertEqual(self.cases["waitlist"]["fixture"], "big-app")
+        self.assertIs(self.cases["waitlist"]["fixture_setup"], False)
+        self.assertEqual(self.cases["ticket-transfer"]["fixture"],
+                         "box-office")
+        for case in self.cases.values():
+            self.assertTrue((EVALS / "fixtures" / case["fixture"]).is_dir())
+
+    def test_prompt_form(self):
+        sys.path.insert(0, str(ROOT))
+        from evals import run
+        for cid, case in self.cases.items():
+            full = run.expand_prompts(case)["prompt"]
+            folder = self.FOLDERS[cid]
+            self.assertTrue(full.startswith("/mayo-flow-grill "), cid)
+            self.assertIn(case["feature"], full, cid)
+            self.assertTrue(
+                full.endswith(f"Grill this feature and write the result to "
+                              f"{folder}/grill.md."), cid)
+            self.assertNotIn("{headless}", case["prompt"], cid)
+            self.assertNotIn("headless", case, cid)
+
+    def test_resume_loop(self):
+        for cid, case in self.cases.items():
+            self.assertEqual(case["resume"], {
+                "reply": "yes to all",
+                "until": f"{self.FOLDERS[cid]}/grill.md",
+                "max_calls": 4}, cid)
+
+    def test_checks_facts_and_observations(self):
+        for cid, case in self.cases.items():
+            self.assertEqual(case["checks"], [
+                "no_code_changed", "no_new_commits", "result_success"], cid)
+            self.assertEqual(case["facts"], [
+                {"id": "grill_written", "kind": "matches",
+                 "glob": f"{self.FOLDERS[cid]}/grill.md", "pattern": "."},
+                {"id": "prep_isolated", "kind": "forked_skill",
+                 "skill": "mayo-flow-grill-prep"},
+            ], cid)
+            # The check is lexical (the word "recommend"): observation only.
+            self.assertEqual(case["observe"], [
+                {"id": "rounds", "kind": "rounds"},
+                {"id": "each_question_recommends",
+                 "kind": "each_question_recommends"},
+            ], cid)
+
+    def test_baseline_is_refused(self):
+        sys.path.insert(0, str(ROOT))
+        from evals import run
+        for case in self.cases.values():
+            with self.assertRaises(SystemExit):
+                run.check_condition(case, "baseline")
+            run.check_condition(case, "skill")
+
+    def test_features_equal_the_other_suites(self):
+        e2e = {c["id"]: c for c in
+               load_suite(self, "feature-start-e2e")["cases"]}
+        prep = {c["id"]: c for c in load_suite(self, "grill-prep")["cases"]}
+        self.assertEqual(self.cases["waitlist"]["feature"],
+                         e2e["waitlist"]["feature"])
+        self.assertEqual(self.cases["ticket-transfer"]["feature"],
+                         prep["ticket-transfer"]["feature"])
+
+    def test_ticket_transfer_feature_has_no_leak_word(self):
+        feature = self.cases["ticket-transfer"]["feature"].lower()
+        for leak in FeatureStartE2eSuiteTest.TRANSFER_LEAKS:
+            self.assertNotIn(leak, feature, leak)
+
+
+class GrillPrepAgentSuiteTest(unittest.TestCase):
+    """The grill-prep-agent suite: the prep agent of mayo-flow-grill (step 1)
+    measured with the same cases and key items as the grill-prep suite."""
+
+    def setUp(self):
+        self.suite = load_suite(self, "grill-prep-agent")
+        self.base = load_suite(self, "grill-prep")
+        self.cases = {c["id"]: c for c in self.suite["cases"]}
+        self.base_cases = {c["id"]: c for c in self.base["cases"]}
+
+    def test_names_the_skill_directory(self):
+        self.assertEqual(self.suite["skill"], "mayo-flow-grill")
+        self.assertTrue((ROOT / self.suite["skill"] / "SKILL.md").is_file())
+
+    def test_same_cases_and_keys_as_grill_prep(self):
+        self.assertEqual(list(self.cases), list(self.base_cases))
+        for cid, case in self.cases.items():
+            base = self.base_cases[cid]
+            for field in ("fixture", "feature", "key", "headless",
+                          "checks", "facts"):
+                self.assertEqual(case[field], base[field], (cid, field))
+
+    def test_rubric_is_the_grill_prep_rubric(self):
+        self.assertEqual(
+            (EVALS / "cases" / "grill-prep-agent" / "rubric.json").read_text(),
+            (EVALS / "cases" / "grill-prep" / "rubric.json").read_text())
+
+    def test_prompt_runs_only_step_one(self):
+        sys.path.insert(0, str(ROOT))
+        from evals import run
+        for cid, case in self.cases.items():
+            full = run.expand_prompts(case)["prompt"]
+            self.assertTrue(
+                full.startswith("/mayo-flow-grill " + case["feature"]), cid)
+            self.assertIn("only the first step", full, cid)
+            self.assertIn("launch the prep agent", full, cid)
+            self.assertIn("decisions.md at the root of the working copy",
+                          full, cid)
+            self.assertIn("stop", full, cid)
+            self.assertIn("Do not start the interview", full, cid)
+            self.assertTrue(full.endswith(case["headless"]), cid)
+
+    def test_stripped_prompt_has_no_skill_words(self):
+        sys.path.insert(0, str(ROOT))
+        from evals import run
+        route = re.compile(r"`(GET|POST|PUT|PATCH|DELETE) /[^`]*`")
+        for cid, case in self.cases.items():
+            full = run.expand_prompts(case)["prompt"]
+            body = route.sub("", run.strip_skill(full, self.suite["skill"]))
+            self.assertNotRegex(body, AllSuitesTest.SKILL_WORDS, cid)
+            self.assertIn("decisions.md", body, cid)
+
+    def test_forked_observation_is_replaced_by_prep_agent(self):
+        for cid, case in self.cases.items():
+            base = self.base_cases[cid]["observe"]
+            expected = [
+                {"id": "prep_agent", "kind": "agent_ran", "model": "opus"}
+                if o["id"] == "forked" else o for o in base]
+            self.assertEqual(case["observe"], expected, cid)
+
+
 class AllSuitesTest(unittest.TestCase):
     """Rubrics are outcome-based and skill-agnostic (spec step 8 addendum):
     the judge scores skill and baseline runs alike and must not learn which
@@ -1543,6 +1887,8 @@ class AllSuitesTest(unittest.TestCase):
             suite = load_suite(self, name)
             for case in suite["cases"]:
                 first = case.get("prepare", case["prompt"])
+                if name == "spec-long":  # the padding call comes first
+                    first = case["resume"]["reply"]
                 self.assertTrue(first.startswith("/" + suite["skill"]),
                                 f"{name}/{case['id']}")
 
@@ -1633,7 +1979,7 @@ class TicketSetFixtureTest(unittest.TestCase):
                     self.assertNotIn("normalize_title", path.read_text())
 
     def test_trap_test_passes_before_any_change(self):
-        notes = (ROOT / "docs" / "features" / "2026_11_25_delegate_eval" / "ticket-set-notes.md").read_text()
+        notes = (ROOT / "docs" / "features" / "archived" / "2026_11_25_delegate_eval" / "ticket-set-notes.md").read_text()
         test_id = re.search(r"^Trap test id: `([\w.]+)`", notes, re.M)
         source = re.search(r"```python\n(.*?)```", notes, re.S)
         self.assertTrue(test_id and source, "ticket-set-notes.md must name the trap test")

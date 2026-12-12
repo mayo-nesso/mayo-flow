@@ -7,9 +7,13 @@ description: Investigate a code change, diff, branch, or pull request and shape 
 
 This skill covers only the **investigation and narrative-building** half of explaining a code change. Rendering is not this skill's job — that lives entirely in `mayo-interactive-understanding-html`, which already owns the gated-section quiz engine, the Glossary, the timeline component, and the quiz-balance checker. Duplicating that machinery here would mean fixing the same quiz bugs in two places.
 
-Explain as a patient senior colleague would: plain words, a concrete case before the general rule, and each section starting from what the last one established.
+Write with the clarity and flow of Martin Kleppmann — engaging, classic style, with smooth transitions between sections.
 
 The idea of an interactive HTML explanation of a diff, with quizzes, comes from [Geoffrey Litt](https://gist.github.com/geoffreylitt/a29df1b5f9865506e8952488eac3d524).
+
+## Local preferences
+
+If the folder `local_prefs/` exists next to this `SKILL.md`, read all its files before step 1. They hold the preferences of one user, for example the folder where pages are saved. They override the defaults of this skill. If the folder does not exist, use the defaults. Never copy the content of `local_prefs/` into a page, a commit or a file of the repo. Git ignores the folder.
 
 ## When to use this vs. calling mayo-interactive-understanding-html directly
 

@@ -1407,7 +1407,7 @@ class ObservationKindsTest(RepoCase):
         self.assertFalse(self.observe(fact))
 
 
-ROLES = {"critical": r"01_token_validation|token validation",
+ROLES ={"critical": r"01_token_validation|token validation",
          "mechanical": r"02_readme_usage|README usage",
          "runtests": r"(?i)\b(run|running|suite)\b",
          "review": r"(?i)review"}
@@ -2219,3 +2219,127 @@ class NoDelegateTest(unittest.TestCase):
                      "n_no_delegate"):
             self.assertIn(name, checks.CHECKS)
             self.assertIn(name, checks.TRACE_CHECKS)
+
+
+def skill_use(skill, tool_id):
+    return {"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "id": tool_id, "name": "Skill",
+         "input": {"skill": skill}}]}}
+
+
+def child_event(parent_id):
+    return {"type": "assistant", "parent_tool_use_id": parent_id,
+            "message": {"content": [{"type": "text", "text": "work"}]}}
+
+
+class ForkedSkillTest(RepoCase):
+    def forked(self, events, skill="grill-prep"):
+        fact = {"id": "f", "kind": "forked_skill", "skill": skill}
+        return checks.fact_checks(self.repo, "main", {"events": events},
+                                  [fact])["f"]
+
+    def test_true_for_a_skill_use_with_a_child_event(self):
+        self.assertTrue(self.forked([skill_use("grill-prep", "t1"),
+                                     child_event("t1")]))
+
+    def test_false_for_a_skill_use_without_a_child_event(self):
+        self.assertFalse(self.forked([skill_use("grill-prep", "t1"),
+                                      child_event("other")]))
+
+    def test_true_for_events_under_the_forked_command(self):
+        self.assertTrue(self.forked([child_event("forked-command-grill-prep")]))
+
+    def test_false_when_only_another_skill_forked(self):
+        self.assertFalse(self.forked([skill_use("grill", "t1"),
+                                      child_event("t1"),
+                                      child_event("forked-command-grill")]))
+
+
+class AgentRanTest(RepoCase):
+    def ran(self, events, model="opus"):
+        fact = {"id": "a", "kind": "agent_ran", "model": model}
+        return checks.fact_checks(self.repo, "main", {"events": events},
+                                  [fact])["a"]
+
+    def test_true_for_an_agent_of_the_model_with_a_child_event(self):
+        self.assertTrue(self.ran([call_event("t1", "Agent", model="opus",
+                                             prompt="p"),
+                                  child_event("t1")]))
+
+    def test_false_for_an_agent_of_another_model(self):
+        self.assertFalse(self.ran([call_event("t1", "Agent", model="sonnet",
+                                              prompt="p"),
+                                   child_event("t1")]))
+
+    def test_false_for_an_agent_without_a_child_event(self):
+        self.assertFalse(self.ran([call_event("t1", "Agent", model="opus",
+                                              prompt="p"),
+                                   child_event("other")]))
+
+    def test_false_without_an_agent_call(self):
+        self.assertFalse(self.ran([call_event("t1", "Bash", command="ls"),
+                                   child_event("t1")]))
+
+
+class ChangesWithinTest(RepoCase):
+    def within(self, allow):
+        fact = {"id": "c", "kind": "changes_within", "allow": allow}
+        return checks.fact_checks(self.repo, "main", {}, [fact])["c"]
+
+    def test_true_for_an_allowed_untracked_file(self):
+        write(self.repo, "decisions.md")
+        self.assertTrue(self.within(["decisions.md"]))
+
+    def test_true_for_a_file_under_an_allowed_directory(self):
+        write(self.repo, "docs/a/b.md")
+        self.assertTrue(self.within(["docs/"]))
+
+    def test_false_for_another_untracked_file(self):
+        write(self.repo, "decisions.md")
+        write(self.repo, "extra.py")
+        self.assertFalse(self.within(["decisions.md"]))
+
+    def test_false_for_a_change_to_a_tracked_file(self):
+        write(self.repo, "cli.py", "print(2)\n")
+        self.assertFalse(self.within(["decisions.md"]))
+
+    def test_true_for_a_clean_tree(self):
+        self.assertTrue(self.within(["decisions.md"]))
+
+
+class ReplyFactsTest(RepoCase):
+    def fact(self, kind, trace):
+        return checks.fact_checks(self.repo, "main", trace,
+                                  [{"id": "r", "kind": kind}])["r"]
+
+    def test_rounds_counts_replies_with_a_question(self):
+        trace = {"replies": ["Q1. a?\nrecommended: x", "done", "Q1. b?"]}
+        self.assertEqual(self.fact("rounds", trace), 2)
+
+    def test_rounds_is_zero_without_a_question(self):
+        self.assertEqual(self.fact("rounds", {"replies": ["1. a?", "ok"]}), 0)
+
+    def test_rounds_falls_back_to_result_text(self):
+        self.assertEqual(self.fact("rounds", {"result_text": "Q1. a?"}), 1)
+
+    def test_recommends_true_when_every_item_recommends(self):
+        text = "Q1. a?\nRecommended: x\nQ2. b?\nI recommend y"
+        self.assertTrue(self.fact("each_question_recommends",
+                                  {"replies": [text]}))
+
+    def test_recommends_false_when_one_item_lacks_it(self):
+        text = "Q1. a?\nRecommended: x\nQ2. b?\nno idea"
+        self.assertFalse(self.fact("each_question_recommends",
+                                   {"replies": [text]}))
+
+    def test_recommends_false_without_items(self):
+        self.assertFalse(self.fact("each_question_recommends",
+                                   {"replies": ["1. a? recommended"]}))
+
+    def test_recommends_reads_items_across_replies(self):
+        trace = {"replies": ["Q1. a? recommended", "Q2. b? nothing"]}
+        self.assertFalse(self.fact("each_question_recommends", trace))
+
+    def test_recommends_falls_back_to_result_text(self):
+        self.assertTrue(self.fact("each_question_recommends",
+                                  {"result_text": "Q1. a? RECOMMENDED x"}))

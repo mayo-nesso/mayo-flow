@@ -1,7 +1,7 @@
 ---
 name: mayo-flow-feature-start
 description: "Start a feature spec-first: feature/<slug> branch, grill, spec, then tickets. Use when the user wants to start, plan or spec a new feature. Not for bug fixes (use mayo-flow-fix-start) or chores."
-version: 1.3.5
+version: 1.3.8
 ---
 
 # Start a new feature
@@ -57,9 +57,9 @@ the grill only for a small, obvious feature, and say you skipped it.
 
 ## 5. Write the spec
 
-Invoke `mayo-flow-spec` with the feature folder path. It runs in a fresh
-Opus agent (not a fork of this conversation) whose only brief is the feature
-folder: it reads `grill.md` and the code and writes `spec.md`, using
+Invoke `mayo-flow-spec` with the feature folder path. It runs as an
+isolated Opus fork that does not see this conversation and whose only input
+is the feature folder: it reads `grill.md` and the code and writes `spec.md`, using
 the project's own template if one exists. It cannot ask questions, so
 anything it flagged as an open concern comes back in its report: relay that
 to the user and settle it before committing.
@@ -86,8 +86,8 @@ If the implementation plan has more than about three steps, or steps that
 depend on each other:
 
 1. Invoke `mayo-flow-tickets` with the feature folder path. It drafts
-   `tickets/NN_<slug>.md` files in a fresh Opus agent whose only brief is
-   the spec.
+   `tickets/NN_<slug>.md` files in an isolated Sonnet fork whose only input
+   is the spec.
 2. Show the user the numbered list (title, blocked-by, what can be
    demonstrated) and iterate on the files until granularity and dependencies
    are approved.

@@ -10,7 +10,11 @@ Produce a single long-form HTML page that teaches a reader whatever they just as
 
 **If the target is a diff, branch, or pull request**, run the `explain-diff-html` skill first — it owns the diff-specific investigation (resolving the real base ref, comparing before/after behavior, ordering the narrative by concept). That skill's workflow ends by handing its narrative to this one; pick up from step 5 below using that narrative instead of redoing the investigation.
 
-Explain as a patient senior colleague would: plain words, a concrete case before the general rule, one idea building on the previous one.
+Write with the clarity and flow of Martin Kleppmann — engaging, classic style, smooth transitions, one idea building on the previous one.
+
+## Local preferences
+
+If the folder `local_prefs/` exists next to this `SKILL.md`, read all its files before step 1. They hold the preferences of one user, for example the folder where pages are saved. They override the defaults of this skill. If the folder does not exist, use the defaults. Never copy the content of `local_prefs/` into a page, a commit or a file of the repo. Git ignores the folder.
 
 ## Language
 
