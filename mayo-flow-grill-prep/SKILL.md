@@ -1,7 +1,7 @@
 ---
 name: mayo-flow-grill-prep
 description: "Prepare a grill's decision tree in an Opus fork: every open decision ordered by dependency, each with a recommended answer and reason. Called only by mayo-flow-grill; non-interactive."
-version: 3.0.0
+version: 3.0.1
 context: fork
 model: opus
 background: false
@@ -9,11 +9,10 @@ background: false
 
 # Prepare a grill
 
-This runs as an Opus fork: it starts from the plan in the conversation and
-cannot ask the user questions. A fork inherits the whole conversation, so its
-cost grows with the conversation. The grill starts a feature, when the
-conversation is still short. It does the heavy thinking so the interview
-itself can be quick.
+This runs as an Opus fork: it sees only its arguments and the files, not the
+conversation, and it cannot ask the user questions. Its cost does not grow
+with the conversation (see `mayo-flow-delegate`). It does the heavy thinking
+so the interview itself can be quick.
 
 Arguments: the plan or feature description, and the path of the file to
 write (a scratchpad path, outside the repo).
