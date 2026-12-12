@@ -132,6 +132,15 @@ class InstallTest(unittest.TestCase):
         self.assertEqual((skills / "mayo-flow-a" / "SKILL.md").read_text(),
                          "real mayo-flow-a\n")
 
+    def test_copies_the_other_files_of_a_mutant_folder(self):
+        folder = self.skill_md.parent / "mutant-folder"
+        folder.mkdir()
+        (folder / "SKILL.md").write_text("mutated\n")
+        (folder / "worker.md").write_text("worker\n")
+        installed = self.install(skill_md=folder / "SKILL.md")
+        self.assertEqual((installed / "worker.md").read_text(), "worker\n")
+        self.assertEqual((installed / "SKILL.md").read_text(), "mutated\n")
+
     def test_control_keeps_the_real_skill_md(self):
         installed = self.install(skill_md=None)
         self.assertEqual((installed / "SKILL.md").read_text(),
