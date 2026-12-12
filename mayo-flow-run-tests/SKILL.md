@@ -1,7 +1,7 @@
 ---
 name: mayo-flow-run-tests
 description: Detect and run the project's full verification suite (tests, typecheck, lint) and report pass/fail. Use when the user asks to run the suite, or as the gate before any commit/merge. Not for writing tests.
-version: 1.4.2
+version: 1.5.0
 model: haiku
 ---
 
@@ -11,9 +11,48 @@ Purpose: give a single, reliable "is this change safe to commit/merge" signal.
 This project's engineering workflow requires the full suite to pass before
 every commit, not just before a final merge.
 
+## 0. Prefer the project's own verification scripts
+
+If the project has a `script-utils/` folder (at the project root, or the app
+root its `CLAUDE.md` names) with executables named `verify-<tier>`
+(`verify-fast`, `verify-full`, `verify-e2e`), use them instead of section 1.
+They are written by the project, documented in `script-utils/README.md` (read it
+once: it says what each tier covers), and follow one contract:
+
+- Exit code `0` = all passed; `1` = checks failed; `2` = environment problem
+  (a service is not up); `3` = timeout.
+- Stdout is a short summary (failing tests, each message, the first traceback
+  lines) and the path of a log file with the full output. Read the log only when
+  the summary is not enough; never paste it whole.
+- Each script works out the changed files itself from Git
+  (`--changed-from <ref>` is accepted), so no file list is passed.
+
+Choose the tier from the change, and say which one and why:
+
+- Before a commit: `verify-fast`. If the change is only docs or markdown
+  (no code, config, schema or scripts), say so and skip it; this is the one
+  deliberate skip, never silent.
+- Before a merge to the base branch, at branch finish, or when the change
+  touches a schema, a migration, auth, a public API, dependencies or the build:
+  `verify-full`.
+- `verify-e2e` only when the user asks, when the change alters a user flow, or
+  when `verify-full` does not already include it (the README says).
+- A tier the project does not have: fall back to the next one up; if none
+  exists, use section 1.
+
+Environment: if a script exits `2`, run `script-utils/env-up` (if it exists),
+then retry that script once. Still `2`: report an environment problem, not a
+test failure, and stop. Run `env-down` only if this run started the services.
+On `1` follow section 2's failure rules, showing the summary. On `3`, report a
+timeout, not a failure of the code. Section 4 (the catch log) works the same
+with these failures.
+
+If `script-utils/` exists but has no `verify-*` executable, mention it and use
+section 1.
+
 ## 1. Detect the project's verification commands
 
-Look at the project root (and any subdirectory the project's own docs name as
+Only when section 0 did not apply. Look at the project root (and any subdirectory the project's own docs name as
 the app root, e.g. a `CLAUDE.md` line like "run every command from `app/`").
 
 Run `python3 ~/.claude/skills/mayo-flow-run-tests/detect_commands.py [DIR]`
