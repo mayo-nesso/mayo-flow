@@ -1,7 +1,7 @@
 ---
 name: mayo-flow-feature-start
 description: "Start a feature spec-first: feature/<slug> branch, grill, spec, then tickets. Use when the user wants to start, plan or spec a new feature. Not for bug fixes (use mayo-flow-fix-start) or chores."
-version: 1.3.6
+version: 1.3.7
 ---
 
 # Start a new feature
@@ -9,10 +9,6 @@ version: 1.3.6
 This project's workflow is spec-first, branch-per-feature, TDD-oriented. This
 skill sets up both before a single line of implementation code is written.
 Flow: branch → grill → spec (in a feature folder) → tickets → TDD loop.
-
-Start the feature in a fresh session (`/clear`, or `mayo-flow-handoff`) when
-the conversation is long: the grill prep is a fork and its cost grows with the
-conversation.
 
 Argument: a short description of the feature. If none was given, ask for one
 (a few words is enough to derive a slug from).
@@ -61,9 +57,9 @@ the grill only for a small, obvious feature, and say you skipped it.
 
 ## 5. Write the spec
 
-Invoke `mayo-flow-spec` with the feature folder path. It runs in a fresh
-Opus agent (not a fork of this conversation) whose only brief is the feature
-folder: it reads `grill.md` and the code and writes `spec.md`, using
+Invoke `mayo-flow-spec` with the feature folder path. It runs as an
+isolated Opus fork that does not see this conversation and whose only input
+is the feature folder: it reads `grill.md` and the code and writes `spec.md`, using
 the project's own template if one exists. It cannot ask questions, so
 anything it flagged as an open concern comes back in its report: relay that
 to the user and settle it before committing.

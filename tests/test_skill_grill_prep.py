@@ -32,11 +32,13 @@ class GrillPrepSkillTest(unittest.TestCase):
         self.assertNotIn("fresh Opus agent (`mayo-flow-grill-prep`)", grill)
         self.assertNotIn("writes a brief", grill)
 
-    def test_feature_start_advises_a_clean_session(self):
-        text = " ".join((ROOT / "mayo-flow-feature-start" / "SKILL.md")
-                        .read_text(encoding="utf-8").split())
-        self.assertIn("fresh session", text)
-
+    def test_no_skill_says_a_fork_inherits_the_conversation(self):
+        for name in ("mayo-flow-grill-prep", "mayo-flow-feature-start"):
+            text = " ".join((ROOT / name / "SKILL.md")
+                            .read_text(encoding="utf-8").split())
+            self.assertNotIn("A fork inherits the whole conversation", text)
+            self.assertNotIn("its cost grows with the conversation", text)
+            self.assertNotIn("fresh session", text)
 
 if __name__ == "__main__":
     unittest.main()

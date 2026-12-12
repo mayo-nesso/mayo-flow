@@ -65,12 +65,12 @@ class SpecLongSuiteTest(unittest.TestCase):
         self.assertLess(small["prompt"].count("pad_"),
                         big["prompt"].count("pad_"))
 
-    def test_fork_mutant_is_the_old_fork_skill(self):
-        fork = (SUITE / "mutants" / "fork" / "SKILL.md").read_text()
-        self.assertIn("context: fork", fork)
+    def test_agent_mutant_is_the_fresh_agent_skill_with_its_worker(self):
+        folder = SUITE / "mutants" / "agent"
+        self.assertNotIn("context: fork", (folder / "SKILL.md").read_text())
+        self.assertTrue((folder / "worker.md").is_file())
         control = (ROOT / "mayo-flow-spec" / "SKILL.md").read_text()
-        self.assertNotIn("context: fork", control)
-
+        self.assertIn("context: fork", control)
 
 class SpecLongFixtureTest(unittest.TestCase):
     def test_fixture_builds_the_feature_and_the_padding(self):
