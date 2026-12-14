@@ -1,7 +1,7 @@
 ---
 name: mayo-flow-design
 description: "Single entry point for UI/design work inside the mayo-flow process - says which Impeccable command to run at which stage (project init, before the spec, ticket acceptance, branch-finish gate, audit) and how to apply it to native/React Native apps. Called by feature-start, tickets, branch-finish, audit and project-init when the work touches UI; usable standalone."
-version: 1.0.2
+version: 1.0.3
 ---
 
 # Design inside the flow
@@ -34,6 +34,12 @@ user, theming). Otherwise say "no UI in this change" and return.
 - `critique` and `audit` are read-only. Commands that edit code (`polish`,
   `adapt`, `harden`, ...) go through the normal ticket loop: own commit,
   tests first when logic changes, full suite before commit.
+- **Another visual style, only on request.** If the user wants a different look
+  than Impeccable gives (for example, more sober and elegant), you may consult
+  [taste-skill](https://github.com/Leonxlnx/taste-skill) (MIT, web only) as a
+  reading reference for the style. Do not install it or run its scripts: it
+  declares a Stop hook and its checker is slow. The project's design source
+  still wins, and Impeccable stays the tool for every stage below.
 
 ## 1. Stage map
 
